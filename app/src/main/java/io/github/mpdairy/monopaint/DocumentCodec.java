@@ -156,6 +156,12 @@ final class DocumentCodec {
      * opens the page as drawn; a page whose log doesn't read leaves it out too.
      */
     private static final int SHARP_TAG = 0x53485250; // SHRP
+    /**
+     * Inkwash: a section: the Lasso's pieces as lifted ({@link StrokeLog#encodeLifts}: each lift's place among the RPLY
+     * section's entries, where its piece lay and the layers it came off), so sharp dry brushes' strokes go with a moved or
+     * copied piece; written only beside an RPLY section that has some. A reader before it skips it: its pieces show as pixels.
+     */
+    private static final int LIFTS_TAG = 0x4c494654; // LIFT
     /** After the last section. */
     private static final int END_TAG = 0;
     /** Inkwash: the deflate level for bytes only the recovery file keeps ({@link java.util.zip.Deflater#BEST_SPEED}). */
@@ -276,6 +282,8 @@ final class DocumentCodec {
             if(replay) { byte[] log=snapshot.log.encode(); data.writeInt(REPLAY_TAG); data.writeInt(log.length); data.write(log); }
             byte[] sharp=replay?snapshot.log.encodeSharp():null;
             if(sharp!=null) { data.writeInt(SHARP_TAG); data.writeInt(sharp.length); data.write(sharp); }
+            byte[] lifts=replay?snapshot.log.encodeLifts():null;
+            if(lifts!=null) { data.writeInt(LIFTS_TAG); data.writeInt(lifts.length); data.write(lifts); }
             if(worn) { byte[] wear=snapshot.wear.encode(); data.writeInt(WORN_TAG); data.writeInt(wear.length); data.write(wear); }
             if(paced) { byte[] pace=snapshot.sections.encode(); data.writeInt(PACE_TAG); data.writeInt(pace.length); data.write(pace); }
             if(shown) { data.writeInt(KINDS_SHOWN_TAG); data.writeInt(1); data.writeByte(snapshot.kindsShown); }
@@ -427,14 +435,14 @@ final class DocumentCodec {
         // Inkwash: the shares INK_TAG held, by layer then bit, applied at the end tag once the planes are where memory has them.
         byte[][][] inks=null;
         boolean erasable=false, wax=false, words=false, typed=false, shaded=false, printed=false, kinded=false, planed=false, mirrored=false, timed=false, fading=false, media=false, replay=false;
-        byte[] sharp=null;
+        byte[] sharp=null, lifts=null;
         // Inkwash: the lined layers' Pen and Vector Ink planes kept apart (LINE_PEN_TAG), by layer; null: no such section.
         ToneDocument.Layer[][] apart=null;
         for(int sections=0;;sections++) {
             if(sections>64) throw new IOException("Too many painting sections");
             int tag=data.readInt();
             // Inkwash: the sharp strokes marked on the log as read, whichever came first; Vector Ink's planes, its lines and planes read.
-            if(tag==END_TAG) { if(sharp!=null) log[0]=log[0].withSharp(sharp); if(layers!=null) { linePlanes(layers,apart); if(inks!=null) lay(layers,inks); } return; }
+            if(tag==END_TAG) { if(sharp!=null) log[0]=log[0].withSharp(sharp); if(lifts!=null) log[0]=log[0].withLifts(lifts); if(layers!=null) { linePlanes(layers,apart); if(inks!=null) lay(layers,inks); } return; }
             int length=data.readInt();
             if(length<0||length>most) throw new IOException("Invalid painting section");
             if(tag==MASK_SHARE_TAG) {
@@ -497,6 +505,12 @@ final class DocumentCodec {
                 if(sharp!=null) throw new IOException("Repeated painting section");
                 if(length>StrokeLog.MOST_BYTES) { consume(data,length); sharp=new byte[0]; continue; }
                 sharp=new byte[length]; data.readFully(sharp);
+                continue;
+            }
+            if(tag==LIFTS_TAG) {
+                if(lifts!=null) throw new IOException("Repeated painting section");
+                if(length>StrokeLog.MOST_BYTES) { consume(data,length); lifts=new byte[0]; continue; }
+                lifts=new byte[length]; data.readFully(lifts);
                 continue;
             }
             if(tag==REPLAY_TAG) {

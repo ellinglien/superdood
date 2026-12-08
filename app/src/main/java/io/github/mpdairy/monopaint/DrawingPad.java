@@ -1728,11 +1728,12 @@ final class DrawingPad extends View {
     private final Runnable snapTick = this::snapTick;
     /**
      * Whether the pen's stroke just begun may snap: a slot's brush or Fill in's, the pen's tip, a plain stroke (not a mirror being
-     * placed, the lasso, a Spiro's ring or a refused touch), and not one whose hold already means something (Build-up).
+     * placed, the lasso, a Spiro's ring or a refused touch), and not one whose hold already means something (Build-up);
+     * never with System Settings' Hold to Snap off.
      */
     private boolean snaps(boolean eraserEnd) {
         int tool = app.inkWash.selected;
-        return !eraserEnd && (tool < ToolSlots.COUNT || tool == ToolSlots.FILL) && app.inkWash.brush(tool) != null && ringPrefix == null && stroke != null
+        return !eraserEnd && app.prefs.holdSnap() && (tool < ToolSlots.COUNT || tool == ToolSlots.FILL) && app.inkWash.brush(tool) != null && ringPrefix == null && stroke != null
                 && stroke != REFUSED && !(stroke instanceof RingSetup) && !(stroke instanceof MirrorShow.Place) && !stroke.buildsWhileHeld();
     }
     /** While the pen is down on a stroke that may snap: held still {@link HoldSnap#HOLD_MS} over a clean shape, it snaps. */

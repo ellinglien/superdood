@@ -211,7 +211,7 @@ public final class LiveHostChecks {
                     && saved(book(c, at, "/books/page", "place=1&as=1&size=1&" + path), PageExport.name(NotebookPdf.title(name), 1, PageExport.PNG), png), "page 2's Layers at Social and PNG at Page, as asked");
             byte[][] cover = book(c, at, "/books/cover", "w=60&h=80&" + path);
             check(cover[0].length == 0 && cover[1].length == 60 * 80, "the cover, a grey a pixel, no name");
-            for (String q : new String[]{"/books/file?path=..%2Fx", "/books/file?path=Nothing", "/books/page?place=3&as=1&" + path, "/books/page?place=0&as=9&" + path, "/books/page?place=0&as=1&size=3&" + path, "/books/cover?w=0&h=80&" + path, "/books/else?" + path}) {
+            for (String q : new String[]{"/books/file?path=..%2Fx", "/books/file?path=Nothing", "/books/page?place=3&as=1&" + path, "/books/page?place=0&as=9&" + path, "/books/page?place=0&as=1&size=4&" + path, "/books/page?place=0&as=2&size=3&" + path, "/books/cover?w=0&h=80&" + path, "/books/else?" + path}) {
                 int at_ = q.indexOf('?');
                 check(get(at + q.substring(0, at_) + "?key=" + ACCESS + "&q=" + Base64.getUrlEncoder().encodeToString(c.seal(q.substring(at_ + 1).getBytes(StandardCharsets.UTF_8)))).startsWith("404"), "nothing there: " + q);
             }

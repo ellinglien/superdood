@@ -803,10 +803,13 @@ final class DrawLayout {
      * The page bar's Zoom button ({@code ZoomButton}): its padlock's side, the gap between it and the percentage beside
      * it, and its room either side, dp; its width holds the widest percentage, 800%, in captions ({@link #zoomButton}).
      * Its room about the percentage's gap to the screen's top, so the corner reads even (the owner, 2026-10-30: the zoom %
-     * "has a similar issue" to Menu's; 4 dp until then, half its gap to the top).
+     * "has a similar issue" to Menu's; 4 dp until then, half its gap to the top). {@link #ZOOM_BOX}: the ink box round
+     * the closed padlock, that far past it each way (the owner, 2026-12-07: "it's too subtle to see the lock icon vs the
+     * unlocked icon.. can we make locked more distinctive? inverted color or something"); its room is kept open too, so
+     * the percentage stays where it is.
      */
-    static final int ZOOM_LOCK = 16, ZOOM_GAP = 3, ZOOM_PAD = 10;
-    static int zoomButton() { return ZOOM_LOCK + ZOOM_GAP + (int) Math.ceil(LabText.width(PinchPan.caption(800), TypeStyle.CAPTION.sp, 0)) + 2 * ZOOM_PAD; }
+    static final int ZOOM_LOCK = 16, ZOOM_BOX = 3, ZOOM_GAP = 3, ZOOM_PAD = 10;
+    static int zoomButton() { return ZOOM_LOCK + 2 * ZOOM_BOX + ZOOM_GAP + (int) Math.ceil(LabText.width(PinchPan.caption(800), TypeStyle.CAPTION.sp, 0)) + 2 * ZOOM_PAD; }
     /**
      * A tray row (and a tool button under the faces): its room over and under its stroke or icon, dp, so the strokes
      * stand {@code 2 * TRAY_TOP} apart.

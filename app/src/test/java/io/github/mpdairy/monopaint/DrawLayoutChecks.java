@@ -1134,9 +1134,9 @@ public final class DrawLayoutChecks {
             DrawLayout d = new DrawLayout(s[0], s[1]);
             float text = LabText.width(PinchPan.caption(800), TypeStyle.CAPTION.sp, 0), line = LabText.line(TypeStyle.CAPTION.sp);
             int tall = d.pageBar() - DrawLayout.PAGE_RULE;
-            check(TypeStyle.CAPTION.sp >= 12 && DrawLayout.ZOOM_LOCK + DrawLayout.ZOOM_GAP + text + 2 * DrawLayout.ZOOM_PAD <= DrawLayout.zoomButton()
-                            && Math.max(line, DrawLayout.ZOOM_LOCK) <= tall,
-                    "Zoom's padlock beside its percentage, 800% the widest (" + text + " dp), fits its " + DrawLayout.zoomButton() + " x " + tall + " dp at " + s[0] + "x" + s[1]);
+            check(TypeStyle.CAPTION.sp >= 12 && DrawLayout.ZOOM_LOCK + 2 * DrawLayout.ZOOM_BOX + DrawLayout.ZOOM_GAP + text + 2 * DrawLayout.ZOOM_PAD <= DrawLayout.zoomButton()
+                            && Math.max(line, DrawLayout.ZOOM_LOCK + 2 * DrawLayout.ZOOM_BOX) <= tall,
+                    "Zoom's padlock (closed, in its box of ink) beside its percentage, 800% the widest (" + text + " dp), fits its " + DrawLayout.zoomButton() + " x " + tall + " dp at " + s[0] + "x" + s[1]);
         }
         for (DrawLayout.Part part : DrawLayout.COLUMN) check(!part.name().equals("ZOOM") && !part.name().equals("LAB"), "No Zoom or Brush Lab in the column: " + part);
     }

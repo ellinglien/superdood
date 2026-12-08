@@ -36,8 +36,9 @@ final class SharpStrokes {
     /**
      * The spec's rule (section 1): a brush whose marks lie on a pair's ink half, darken as laid and stay as laid: Ink,
      * Charcoal, Graphite, Crayon or Screentone, a screened print too (the owner, 2026-11-05: "screentone dots are my top
-     * thing"), not a wet wash, Water-Soluble or Resist; Affects Page Off; Instant, or Quick without a body; After Off; its own Blend, no Opaque or Thick Paint; no page-tilt dials;
-     * not a Brayer that picks up. Light over dark and charcoal's contact rule are left to the match ({@link SharpView}).
+     * thing"), not a wet wash, Water-Soluble or Resist; Affects Page Off; Instant, or Quick without a body; After Off; its own Blend or White ({@link #blends}), no Opaque or Thick Paint; no page-tilt dials;
+     * not a Brayer that picks up. Light over dark and charcoal's contact rule are left to the match ({@link SharpView}), and
+     * so is what a White mark sinks under it from the kinds above ({@link ToneDocument#layingOver}): those pixels stay pixels.
      */
     static boolean qualifies(ModularBrush b) {
         if (VectorInk.is(b) || !ModularSizes.inks(b) || ResolvedBrush.washes(b) || ResolvedBrush.soluble(b)) return false;
@@ -46,7 +47,7 @@ final class SharpStrokes {
         if (life != PartChoice.NONE && life != PartChoice.FAST_WET) return false;
         ResolvedBrush r = ResolvedBrush.of(b, 10, 1);
         if (life == PartChoice.FAST_WET && r.body != null) return false;
-        if (r.blendMode != ResolvedBrush.BlendMode.OWN || r.cover > 0 || r.look.impasto > 0) return false;
+        if (!blends(r) || r.cover > 0 || r.look.impasto > 0) return false;
         if (ModularStroke.readsTilt(r)) return false;
         return !(r.lineTip == ResolvedBrush.LineTip.ROLLER && r.pattern != null && r.pattern.pick > 0);
     }
@@ -56,16 +57,23 @@ final class SharpStrokes {
      * them: a tip the grid lays ({@link #tipOnGrid}), a body only of a tip it lays too, worked out on every pixel (no
      * lattice); nothing the stroke reads off the page or a session (smudge, a fill's shape, Paint Load, a grey gradient,
      * a flick's or fling's drops timed past the samples, the page's tilt). A screen inks its threshold at each point
-     * ({@link PrintScreen#ink}), but not Misregister's second pass (offset in page pixels on the stroke's buffers), nor
-     * Pixels' and Stitches' cells (each read at its centre, in page pixels).
+     * ({@link PrintScreen#ink}), Misregister's second pass too (Riso's; the owner, 2026-12-05: "yes sure good ! make those
+     * changes"): its offset is page pixels, so many points on a grid, and its marks come from beside the area drawn
+     * ({@link #margin}). Not Pixels' and Stitches' cells (each read at its centre, in page pixels).
      */
     static boolean drawn(ModularBrush b, ResolvedBrush r) {
         return r.line && tipOnGrid(r) && (r.body == null || bodyOnGrid(r)) && (r.life == ResolvedBrush.Life.NONE || r.life == ResolvedBrush.Life.WET)
                 && FlickFling.of(r) == null && r.carry == null && r.loaded == null && !r.staysIn() && r.flt == null
-                && r.fade == null && r.halo == null && r.wet == null && (r.screen == null || !r.screen.misregisters() && !r.screen.cells) && !r.resist
-                && r.blendMode == ResolvedBrush.BlendMode.OWN && !(r.cover > 0) && !(r.look.impasto > 0) && !ModularStroke.readsTilt(r)
+                && r.fade == null && r.halo == null && r.wet == null && (r.screen == null || !r.screen.cells) && !r.resist
+                && blends(r) && !(r.cover > 0) && !(r.look.impasto > 0) && !ModularStroke.readsTilt(r)
                 && ModularStroke.reach(r) <= ModularStroke.latticeFrom(b) && !GreyGradient.on(b);
     }
+    /**
+     * The Blends a kept stroke lays: its own, and White (the owner, 2026-12-05, of White gel pen and White chalk sharp in
+     * High Res: "yes sure good ! make those changes"), which covers what its plane held by the mark's darkness, read from
+     * the plane alone ({@link GridPage#coverTones}). Not Behind or Invert, which read the page under the layer.
+     */
+    static boolean blends(ResolvedBrush r) { return r.blendMode == ResolvedBrush.BlendMode.OWN || r.blendMode == ResolvedBrush.BlendMode.WHITE; }
     /**
      * The line tips whose stampers lay on a {@link FineGrid}; a Stamp's ink carried on from its holder's last stroke is
      * kept with the stroke ({@link StrokeLog.Entry#ink}); the bristle swarm walks the page and lays its hairs on the grid. Not
@@ -96,6 +104,11 @@ final class SharpStrokes {
         }
     }
 
+    /**
+     * How far beside an area, page px, the marks there of a kept stroke of {@code r} (null: a shape's) can come from: a doubled print's second pass lies
+     * that far from the marks it copies ({@link PrintScreen#misX}), so the area is drawn that much wider and cut ({@link SharpView}).
+     */
+    static int margin(ResolvedBrush r) { return r == null || r.screen == null ? 0 : Math.max(Math.abs(r.screen.misX), Math.abs(r.screen.misY)); }
     /** Where kept stroke {@code e} can lay anything, page px {left, top, right, bottom}. */
     static int[] box(StrokeLog.Entry e, ResolvedBrush r) {
         if (e.kind == StrokeLog.SHAPE) {
@@ -104,7 +117,7 @@ final class SharpStrokes {
             double dx = Math.abs(s.x1 - s.x0), dy = Math.abs(s.y1 - s.y0), reach = Math.hypot(dx, dy) + s.width + 2;
             return new int[]{(int) Math.floor(s.x0 - reach), (int) Math.floor(s.y0 - reach), (int) Math.ceil(s.x0 + reach + 1), (int) Math.ceil(s.y0 + reach + 1)};
         }
-        double reach = Math.max(ModularStroke.reach(r), r.inkSize) * 1.5 + 4;
+        double reach = Math.max(ModularStroke.reach(r), r.inkSize) * 1.5 + 4 + margin(r);
         float x0 = Float.MAX_VALUE, y0 = Float.MAX_VALUE, x1 = -Float.MAX_VALUE, y1 = -Float.MAX_VALUE;
         for (int i = 0; i < e.size(); i++) { x0 = Math.min(x0, e.px(i)); x1 = Math.max(x1, e.px(i)); y0 = Math.min(y0, e.py(i)); y1 = Math.max(y1, e.py(i)); }
         return new int[]{(int) Math.floor(x0 - reach), (int) Math.floor(y0 - reach), (int) Math.ceil(x1 + reach + 1), (int) Math.ceil(y1 + reach + 1)};
@@ -153,7 +166,7 @@ final class SharpStrokes {
      * What a kept stroke is drawn again onto ({@link #draw}): a plane's tones over white, a grid's points of it, as
      * {@link ToneDocument} keeps a plane that holds darkening marks alone (each tone over white is the tone, its coverage
      * {@code 255 − tone}). Tones written a stroke at a time; what the stroke found is what was there when it began. A kept
-     * shape lays opaque grey ({@link #paintSpan}): from then each point's coverage is kept too ({@link #alpha}).
+     * shape lays opaque grey ({@link #paintSpan}) and a White mark covers ({@link #coverTones}): from then each point's coverage is kept too ({@link #alpha}).
      */
     static final class GridPage implements ModularCompose.Page {
         final int width, height;
@@ -180,12 +193,52 @@ final class SharpStrokes {
         void paintSpan(int x, int end, int y, int gray) {
             x = Math.max(0, x); end = Math.min(width, end);
             if (y < 0 || y >= height || x >= end) return;
-            if (alpha == null) {
-                alpha = new int[tones.length]; foundAlpha = new int[tones.length];
-                for (int i = 0; i < tones.length; i++) { alpha[i] = 255 - tones[i]; foundAlpha[i] = 255 - found[i]; }
-            }
+            covered();
             java.util.Arrays.fill(tones, y * width + x, y * width + end, gray);
             java.util.Arrays.fill(alpha, y * width + x, y * width + end, 255);
+        }
+        /** Points {@code x, y, w × h} of it as a page of their own: an area drawn wider and cut ({@link #margin}). */
+        GridPage part(int x, int y, int w, int h) {
+            GridPage out = new GridPage(w, h);
+            if (alpha != null) out.alpha = new int[w * h];
+            if (prints != null) { out.prints = new int[w * h]; out.printsFound = new int[w * h]; }
+            for (int r = 0; r < h; r++) {
+                System.arraycopy(tones, (y + r) * width + x, out.tones, r * w, w);
+                if (alpha != null) System.arraycopy(alpha, (y + r) * width + x, out.alpha, r * w, w);
+                if (prints != null) System.arraycopy(prints, (y + r) * width + x, out.prints, r * w, w);
+            }
+            return out;
+        }
+        /** The Lasso took point {@code i} ({@link ToneDocument#liftPixel}): bare. */
+        void lift(int i) { tones[i] = 255; if (alpha != null) alpha[i] = 0; if (prints != null) prints[i] = 255; }
+        /**
+         * The Lasso's piece laid on point {@code i}: {@code from}'s point {@code j} as a sheet over what it holds
+         * ({@link ToneDocument#layPixel}: its tone and coverage, the darker print tone). On a bare point the piece's own, to
+         * the byte; over marks, exact while both only darken (ink at its coverage), else as near as a tone over white
+         * keeps it ({@link #raw}: where that is off, the page's pixels show, {@link SharpView#holds}).
+         */
+        void lay(int i, GridPage from, int j) {
+            int c = from.alpha(j), under = alpha(i);
+            if (c == 0) return;
+            int printed = from.prints == null ? 255 : from.prints[j];
+            if (printed != 255 && prints == null) { prints = new int[width * height]; java.util.Arrays.fill(prints, 255); printsFound = prints.clone(); }
+            if (prints != null) prints[i] = under == 0 ? printed : Math.min(printed, prints[i]);
+            if (under == 0) {
+                if (from.alpha != null) covered();
+                tones[i] = from.tones[j];
+                if (alpha != null) alpha[i] = c;
+            } else if (alpha == null && from.alpha == null) tones[i] = 255 - (ToneDocument.sheet(0, c, 0, under) & 255);
+            else {
+                int laid = ToneDocument.sheet(from.raw(j), c, raw(i), under);
+                covered();
+                alpha[i] = laid & 255; tones[i] = ToneDocument.onWhite(laid >>> 8, laid & 255);
+            }
+        }
+        /** Each point's coverage kept from now on, apart from its tone. */
+        private void covered() {
+            if (alpha != null) return;
+            alpha = new int[tones.length]; foundAlpha = new int[tones.length];
+            for (int i = 0; i < tones.length; i++) { alpha[i] = 255 - tones[i]; foundAlpha[i] = 255 - found[i]; }
         }
         /** A stroke begins: what it finds is what is there now. */
         void begin() {
@@ -215,11 +268,19 @@ final class SharpStrokes {
             }
         }
         /**
-         * A screened stroke's dots (Screentone's tone 1 at coverage 254, a print's black): tones over white, as
-         * {@link #setTones}. Any coverage past a tone's own (raw paint lighter than black) isn't kept here: the plane's
-         * pixel differs, and the match shows it.
+         * {@link ToneDocument#coverTones} on a plane: a screened stroke's dots (Screentone's tone 1 at coverage 254, a
+         * print's black) and White's marks, each point covering at least what the stroke found there, its tone's own
+         * darkness and its coverage; kept apart from the tones from the first point that covers more than its tone does.
          */
-        @Override public void coverTones(int x, int y, int w, int h, int[] grays, int[] coverages, int[] owns) { setTones(x, y, w, h, grays, owns); }
+        @Override public void coverTones(int x, int y, int w, int h, int[] grays, int[] coverages, int[] owns) {
+            for (int r = 0; r < h; r++) for (int c = 0; c < w; c++) {
+                int g = grays[r * w + c];
+                if (g < 0) continue;
+                int i = (y + r) * width + x + c, cover = Math.max(Math.max(255 - g, coverages[r * w + c]), foundAlpha == null ? 255 - found[i] : foundAlpha[i]);
+                if (cover != 255 - g) covered();
+                tones[i] = g; if (alpha != null) alpha[i] = cover; written[((y + r) >> FloatTiles.SHIFT) * columns + ((x + c) >> FloatTiles.SHIFT)] = true;
+            }
+        }
         @Override public void smearTones(int x, int y, int w, int h, int[] grays, int[] coverages, int[] owns) { throw new UnsupportedOperationException("A kept stroke only darkens"); }
         @Override public void openBands() { }
         @Override public void closeBands() { }

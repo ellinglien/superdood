@@ -95,9 +95,13 @@ final class PageExport {
     }
     /** Whether {@code choice} comes in {@link ExportSize}s (a menu of them after it): the PNG and Layers. */
     static boolean sized(String choice) { return !choice.equals(PDF); }
+    /** The sizes {@code choice} comes in, its size menu's rows in order: the PNG's every one; Layers' to High Res (at Super Res its file would run to gigabytes); a PDF's Page. */
+    static ExportSize[] sizes(String choice) {
+        return choice.equals(PNG) ? ExportSize.values() : choice.equals(LAYERS) ? new ExportSize[]{ExportSize.SOCIAL, ExportSize.PAGE, ExportSize.HIGH} : new ExportSize[]{ExportSize.PAGE};
+    }
     /** The size menu's rows for {@code choice} on a page of that size: the PNG's {@link ExportSize#words}; Layers' High Res says its file is large. */
     static String[] sizeWords(String choice, int width, int height) {
-        ExportSize[] sizes = ExportSize.values();
+        ExportSize[] sizes = sizes(choice);
         String[] words = new String[sizes.length];
         for (int i = 0; i < sizes.length; i++) words[i] = sizes[i].words(width, height) + (choice.equals(LAYERS) && sizes[i] == ExportSize.HIGH ? LARGE : "");
         return words;
@@ -117,6 +121,7 @@ final class PageExport {
             if (choice.equals(LAYERS)) { psd(out, page, tiles, guides, size); return; }
             long key = NotebookExport.pageKey(NotebookExport.stackKey(pages, stacks, place, tracing), template);
             if (choice.equals(FRIDGE)) { out.write(PngRender.png(page, size, tiles, guides, key, true)); return; }
+            if (choice.equals(PNG) && size.sharp()) { PngRender.high(out, page, size.scale, true, tiles, guides, key, null); return; }
             if (choice.equals(PNG)) { out.write(size != ExportSize.PAGE ? PngRender.png(page, size, tiles, guides, key) : NotebookExport.png(page, key, tiles, guides)); return; }
             // Its Vector Ink lines as vectors, where it has some.
             byte[] vectors = NotebookExport.vectorPng(page, key, tiles, guides), png = vectors != null ? vectors : NotebookExport.png(page, key, tiles, guides);
@@ -139,6 +144,7 @@ final class PageExport {
      * a row at a time: each held only packed.
      */
     static void psd(OutputStream output, ToneDocument.Snapshot page, Magnets.Tiles tiles, boolean guides, ExportSize size) throws IOException {
+        if (!java.util.Arrays.asList(sizes(LAYERS)).contains(size)) throw new IOException("Layers has no " + size.label);
         int w = page.width, h = page.height;
         int[] out = size.of(w, h);
         int ow = out[0], oh = out[1], dpi = (int) Math.round(NotebookExport.DPI * (double) ow / w);
@@ -232,7 +238,7 @@ final class PageExport {
 
     /**
      * High Res's layer of a kind of a pair (stack places {@code from} and {@code from + 1}, as {@code marks} composes
-     * them): its pixels doubled, a strip at a time ({@link SharpView#STRIP}), except where a plane of it holds just
+     * them): its pixels laid smooth ({@link PngRender#between}; Vector Ink's kind doubled), a strip at a time ({@link SharpView#STRIP}), except where a plane of it holds just
      * what its kept dry strokes lay ({@link SharpView#holds}) and the layer shows just those planes there (no reflection,
      * no other mark): there the strokes are drawn again at 2 × ({@link SharpView#drawn}), as High Res's PNG draws them.
      * A pair's Vector Ink ({@code pen}: its kind) takes its lines, drawn at 2 × ({@link VectorLines#over}), in place of their pixels.
@@ -248,16 +254,20 @@ final class PageExport {
         private final VectorLines lines;
         /** The strip's marks at 2 × (inked, coverage) and at 1 ×: every layer's in turn, a strip each ({@link #psd}). */
         static final class Scratch {
-            final int[] inked, cover, inked1, cover1;
-            final byte[] coverage;
+            final int[] inked, cover, inked1, cover1, grey1, alpha1;
+            final byte[] coverage, kind;
             Scratch(int w, int ow, boolean lines) {
                 int side = SharpView.STRIP, k = ExportSize.HIGH_SCALE;
                 inked = new int[ow * side * k]; cover = new int[inked.length]; inked1 = new int[w * side]; cover1 = new int[inked1.length];
+                // The strip as the file's pixels at 1 × (grey times coverage, coverage) and each one's kind, the rows next to it first and last ({@link PngRender#between}).
+                grey1 = new int[w * (side + 2)]; alpha1 = new int[grey1.length]; kind = new byte[grey1.length];
                 coverage = lines ? new byte[inked.length] : null;
             }
         }
-        private final int[] inked, cover, inked1, cover1;
-        private final byte[] coverage;
+        private final int[] inked, cover, inked1, cover1, grey1, alpha1;
+        private final byte[] coverage, kind;
+        /** In {@link Scratch#cover}: a point laid smooth, its {@code inked} the file's grey and its coverage the file's already (else the marks', {@link #pixel}'s to work out). */
+        private static final int SMOOTH = 1 << 16;
         /** The strip this layer's marks in {@link Scratch} are of (another layer's may have been drawn there since: each draws its strip whole, in turn). */
         private int band = -1;
         /** Each strip's work ({@link ExportProgress}). */
@@ -267,7 +277,7 @@ final class PageExport {
 
         Sharp(ToneDocument.Snapshot page, ToneDocument doc, PagePicture.Composite marks, int from, boolean pen, int without, List<SharpView.Kept> all, int[] grey, Scratch scratch) {
             this.page = page; this.marks = marks; this.grey = grey; w = page.width; h = page.height; ow = w * k;
-            inked = scratch.inked; cover = scratch.cover; inked1 = scratch.inked1; cover1 = scratch.cover1; coverage = scratch.coverage;
+            inked = scratch.inked; cover = scratch.cover; inked1 = scratch.inked1; cover1 = scratch.cover1; coverage = scratch.coverage; kind = scratch.kind; grey1 = scratch.grey1; alpha1 = scratch.alpha1;
             VectorLines drawn = VectorLines.NONE;
             for (int e = 0; e < 2; e++) {
                 int place = from + e, owner = ToneDocument.stackOwner(place);
@@ -279,7 +289,7 @@ final class PageExport {
                 if (pen && (without >> owner & 1) != 0) { VectorLines own = doc.lines(owner); if (own != null) drawn = drawn.with(own); continue; }
                 if (!layer.visible) continue;
                 entries[e] = entry; opacity[e] = ToneDocument.stackOpacity(layer, entry);
-                for (SharpView.Kept s : all) { ToneDocument.Layer plane = doc.addressed(s.e.plane); if (plane != null && plane.tones == entry.tones) on.add(s); }
+                for (SharpView.Kept s : all) { ToneDocument.Layer plane = doc.addressed(s.plane); if (plane != null && plane.tones == entry.tones) on.add(s); }
             }
             lines = drawn.isEmpty() ? null : drawn;
             List<SharpView.Kept> both = new ArrayList<>(kept.get(0));
@@ -293,33 +303,59 @@ final class PageExport {
                 draw(band = y / (side * k));
                 ExportProgress.step(work[band]);
             }
-            for (int x = 0, i = (y - band * side * k) * ow; x < ow; x++, i++) pixel(inked[i], cover[i], page.paper, grey, g, a, x);
+            for (int x = 0, i = (y - band * side * k) * ow; x < ow; x++, i++) {
+                if ((cover[i] & SMOOTH) == 0) pixel(inked[i], cover[i], page.paper, grey, g, a, x);
+                else if ((cover[i] & 255) != 0) { g[x] = (byte) inked[i]; a[x] = (byte) cover[i]; }
+            }
         }
 
         /** Strip {@code ty} ({@link SharpView#STRIP}). */
         private void draw(int ty) {
             int top = ty * side, rows = Math.min(side, h - top);
             int[] ri = new int[w], rc = new int[w];
-            for (int r = 0; r < rows; r++) {
-                marks.marks(top + r, ri, rc);
-                System.arraycopy(ri, 0, inked1, r * w, w); System.arraycopy(rc, 0, cover1, r * w, w);
-                for (int j = 0; j < k; j++) for (int x = 0, o = (r * k + j) * ow; x < ow; x++) { inked[o + x] = ri[x / k]; cover[o + x] = rc[x / k]; }
+            // The layer's kept strokes drawn again; what can't be (out of memory, say) leaves the strip its pixels: the copy is still made (GitHub issue 1).
+            SharpStrokes.GridPage[] once = new SharpStrokes.GridPage[2], fine = new SharpStrokes.GridPage[2];
+            boolean any = false;
+            try { any = drawn(0, top, w, rows, once, fine); } catch (RuntimeException | OutOfMemoryError e) { ExportProgress.fellBack(top, rows, e); }
+            // The layer laid smooth ({@link PngRender#between}) as the file's pixels are, a pixel drawn finer a kind of its
+            // own (in the rows next to the strip, any mark of a plane holding kept strokes); Vector Ink's kind, its lines
+            // drawn over it, as its pixels doubled.
+            boolean smooth = lines == null, dry = !kept.get(0).isEmpty() || !kept.get(1).isEmpty();
+            byte[] g1 = new byte[w], a1 = new byte[w];
+            for (int r = -1; r <= rows; r++) {
+                int y = Math.max(0, Math.min(h - 1, top + r)), at = (r + 1) * w;
+                boolean inside = r >= 0 && r < rows;
+                marks.marks(y, ri, rc);
+                if (inside) {
+                    System.arraycopy(ri, 0, inked1, r * w, w); System.arraycopy(rc, 0, cover1, r * w, w);
+                    if (!smooth) for (int j = 0; j < k; j++) for (int x = 0, o = (r * k + j) * ow; x < ow; x++) { inked[o + x] = ri[x / k]; cover[o + x] = rc[x / k]; }
+                }
+                if (!smooth) continue;
+                java.util.Arrays.fill(g1, (byte) 0); java.util.Arrays.fill(a1, (byte) 0);
+                for (int x = 0; x < w; x++) {
+                    pixel(ri[x], rc[x], page.paper, grey, g1, a1, x);
+                    grey1[at + x] = (g1[x] & 255) * (a1[x] & 255); alpha1[at + x] = a1[x] & 255;
+                    boolean mark = false;
+                    for (int e = 0; dry && !inside && e < 2; e++) mark |= entries[e] != null && !kept.get(e).isEmpty() && entries[e].alpha[y * w + x] != 0;
+                    kind[at + x] = (byte) (mark ? 1 : 0);
+                }
+            }
+            if (smooth) {
+                if (any) fill(0, top, w, rows, once, fine, true);
+                PngRender.between(grey1, dry ? kind : null, w, rows, k, inked);
+                PngRender.between(alpha1, dry ? kind : null, w, rows, k, cover);
+                for (int i = 0, n = ow * rows * k; i < n; i++) {
+                    int c = cover[i];
+                    inked[i] = c == 0 ? 0 : Math.min(255, (inked[i] + c / 2) / c);
+                    cover[i] = (c + PngRender.BETWEEN / 2) / PngRender.BETWEEN | SMOOTH;
+                }
             }
             // One strip the page's width: a stroke drawn once a strip, not again in every tile its box covers (GitHub issue 1).
-            tile(0, top, w, rows);
+            if (any) fill(0, top, w, rows, once, fine, false);
             if (lines != null) {
                 java.util.Arrays.fill(coverage, (byte) 0);
                 lines.over(k, 0, 0, 0, top * k, ow, rows * k, inked, cover, coverage);
             }
-        }
-        /** The tile at page px {@code x, top}, {@code tw × th}: its kept strokes drawn finer where the layer shows just them. */
-        private void tile(int x, int top, int tw, int th) {
-            SharpStrokes.GridPage[] once = new SharpStrokes.GridPage[2], fine = new SharpStrokes.GridPage[2];
-            boolean any = false;
-            // Strokes that can't be drawn again (out of memory, say) leave the strip its pixels doubled: the copy is still made (GitHub issue 1).
-            try { any = drawn(x, top, tw, th, once, fine); } catch (RuntimeException | OutOfMemoryError e) { ExportProgress.fellBack(top, th, e); return; }
-            if (!any) return;
-            fill(x, top, tw, th, once, fine);
         }
         /** The planes' kept strokes over page px {@code x, top, tw × th} drawn into {@code once} (1 ×) and {@code fine} (k ×); whether any shows. */
         private boolean drawn(int x, int top, int tw, int th, SharpStrokes.GridPage[] once, SharpStrokes.GridPage[] fine) {
@@ -337,8 +373,8 @@ final class PageExport {
             }
             return any;
         }
-        /** The strip's points at k × where a plane holds just its strokes ({@link #drawn}'s) and the layer shows just those planes. */
-        private void fill(int x, int top, int tw, int th, SharpStrokes.GridPage[] once, SharpStrokes.GridPage[] fine) {
+        /** The strip's points at k × where a plane holds just its strokes ({@link #drawn}'s) and the layer shows just those planes; with {@code mark}, only each such pixel's kind ({@link Scratch#kind}). */
+        private void fill(int x, int top, int tw, int th, SharpStrokes.GridPage[] once, SharpStrokes.GridPage[] fine, boolean mark) {
             int fw = tw * k;
             boolean[] held = new boolean[2];
             for (int py = 0; py < th; py++) for (int px = 0; px < tw; px++) {
@@ -353,6 +389,7 @@ final class PageExport {
                 int ki = 0, ci = 0;
                 for (int e = 0; e < 2; e++) if (entries[e] != null) { int c = (entries[e].alpha[at] & 255) * opacity[e]; c = (c + 50) / 100; ki = ((entries[e].tones[at] & 255) * c + ki * (255 - c) + 127) / 255; ci = c + (ci * (255 - c) + 127) / 255; }
                 if (ki != inked1[one] || ci != cover1[one]) continue;
+                if (mark) { kind[(py + 1) * w + x + px] = 1; continue; }
                 for (int j = 0; j < k; j++) for (int q = 0; q < k; q++) {
                     int f = (py * k + j) * fw + px * k + q, fi = 0, fc = 0;
                     for (int e = 0; e < 2; e++) {

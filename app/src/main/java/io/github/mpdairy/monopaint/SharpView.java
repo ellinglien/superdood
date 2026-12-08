@@ -15,14 +15,20 @@ import java.util.List;
  * and the screen showed the page's own composite there ({@code shown}: no Lasso piece, guide or mark over it). There the
  * tile is the page composed again point by point (the {@link ToneDocument#visibleLayers} the screen composes, by its
  * arithmetic), each kept plane at its finer drawing; elsewhere it leaves the screen as it is (−1). Whatever else touched
- * a plane (a smudge, white chalk, light over dark, another tablet's marks, the Lasso, the eraser's bite) shows as pixels,
- * in the order it was drawn. Pure: no Android.
+ * a plane (a smudge, light over dark, what a White mark sank under it, another tablet's marks, the Lasso, the eraser's
+ * bite) shows as pixels, in the order it was drawn. Pure: no Android.
  */
 final class SharpView {
     /** A tile's side, page px. */
     static final int TILE = 64;
     /** High Res's strip, page px tall ({@link #strip}): a stroke is drawn again once a strip it crosses. */
     static final int STRIP = 4 * TILE;
+    /**
+     * A strip's rows at grid {@code k}: High Res's {@link #STRIP}; a finer grid's fewer, so a strip holds the points High
+     * Res's does (Super Res, {@link ExportSize#SUPER}: a strip's strokes are drawn into eight bytes a point and more, four
+     * strips at once, and at half High Res's rows a busy page's strip ran out of the Manta's 512 MB).
+     */
+    static int strip(int k) { return k <= 2 ? STRIP : Math.max(TILE / 4, STRIP * 4 / (k * k)); }
     /** The most points the tiles kept hold together, any grid (two bytes each: 24 MB), the least used going first: a screen's at any zoom fits. */
     static final int MOST_POINTS = 12 << 20;
     private long points;
@@ -127,8 +133,10 @@ final class SharpView {
      * Strip {@code sy}'s work for {@link ExportProgress} ({@code height} the page's): a strip's own (doubled and written)
      * as 2000 samples of stroke, and the samples of each of {@code kept} over it, drawn again there.
      */
-    static long work(List<Kept> kept, int sy, int height) {
-        int y = sy * STRIP, h = Math.min(STRIP, height - y);
+    static long work(List<Kept> kept, int sy, int height) { return work(kept, STRIP, sy, height); }
+    /** As above, of strips {@code side} page px tall. */
+    static long work(List<Kept> kept, int side, int sy, int height) {
+        int y = sy * side, h = Math.min(side, height - y);
         long work = 2000;
         for (Kept s : kept) if (s.box[1] < y + h && s.box[3] > y) work += s.e.size();
         return work;
@@ -137,13 +145,13 @@ final class SharpView {
      * Strip {@code sy}'s kept strokes drawn again into {@code drawn}, plane by plane, at 1 and {@code k} to a pixel, as
      * {@link #strip} and High Res's Layers draw them ({@link #drawn}'s keys): on a helper, ahead of the strip's turn.
      */
-    static void prefetch(ToneDocument page, List<Kept> kept, int k, int sy, java.util.Map<List<Object>, SharpStrokes.GridPage> drawn) {
-        int y = sy * STRIP, h = Math.min(STRIP, page.height - y);
+    static void prefetch(ToneDocument page, List<Kept> kept, int k, int side, int sy, java.util.Map<List<Object>, SharpStrokes.GridPage> drawn) {
+        int y = sy * side, h = Math.min(side, page.height - y);
         java.util.Map<byte[], List<Kept>> planes = new java.util.IdentityHashMap<>();
         List<byte[]> order = new ArrayList<>();
         for (Kept s : kept) {
             if (!(s.box[1] < y + h && s.box[3] > y && s.box[0] < page.width && s.box[2] > 0)) continue;
-            ToneDocument.Layer plane = page.addressed(s.e.plane);
+            ToneDocument.Layer plane = page.addressed(s.plane);
             if (plane == null) continue;
             List<Kept> on = planes.get(plane.tones);
             if (on == null) { planes.put(plane.tones, on = new ArrayList<>()); order.add(plane.tones); }
@@ -151,12 +159,14 @@ final class SharpView {
         }
         for (byte[] t : order) for (int at : new int[]{1, k}) drawn(0, y, page.width, h, page.width, page.height, planes.get(t), at, drawn);
     }
-    static short[] strip(ToneDocument page, List<Kept> kept, int k, int sy, int without, java.util.Map<List<Object>, SharpStrokes.GridPage> drawn) {
-        int y = sy * STRIP, h = Math.min(STRIP, page.height - y);
+    static short[] strip(ToneDocument page, List<Kept> kept, int k, int sy, int without, java.util.Map<List<Object>, SharpStrokes.GridPage> drawn) { return strip(page, kept, k, STRIP, sy, without, drawn); }
+    /** As above, of strips {@code side} page px tall ({@link #strip(int)}). */
+    static short[] strip(ToneDocument page, List<Kept> kept, int k, int side, int sy, int without, java.util.Map<List<Object>, SharpStrokes.GridPage> drawn) {
+        int y = sy * side, h = Math.min(side, page.height - y);
         List<Kept> here = new ArrayList<>();
         for (Kept s : kept) if (s.box[1] < y + h && s.box[3] > y && s.box[0] < page.width && s.box[2] > 0) here.add(s);
         if (here.isEmpty()) return null;
-        short[] out = render(Area.of(page, k, 0, y, page.width, h, here, null, 0, without, null), page.width, STRIP, drawn);
+        short[] out = render(Area.of(page, k, 0, y, page.width, h, here, null, 0, without, null), page.width, side, drawn);
         return out == NONE ? null : out;
     }
     /**
@@ -214,19 +224,76 @@ final class SharpView {
         Job(long key, int stamp, int epoch, Area area) { this.key = key; this.stamp = stamp; this.epoch = epoch; this.area = area; }
     }
 
-    /** A kept stroke on the page shown: its entry, its brush as laid, where it can lay anything. */
+    /**
+     * A kept stroke on the page shown: its entry, its brush as laid, where it can lay anything, the plane it lies on
+     * ({@link ToneDocument#address}). Or what the Lasso did to a plane's kept strokes ({@link #moved}: its placing's entry, no brush).
+     */
     static final class Kept {
-        final StrokeLog.Entry e; final SharpStrokes.Laid laid; final int[] box;
+        final StrokeLog.Entry e; final SharpStrokes.Laid laid; final int[] box; final int plane;
+        /** The Lasso's cut or laid piece, else null. */
+        final Moved moved;
         /** Its widest reach, page px, once drawn ({@link SharpStrokes#cull}); −1 before. */
         volatile int widest = -1;
-        Kept(StrokeLog.Entry e, SharpStrokes.Laid laid, int[] box) { this.e = e; this.laid = laid; this.box = box; }
+        Kept(StrokeLog.Entry e, SharpStrokes.Laid laid, int[] box) { this.e = e; this.laid = laid; this.box = box; plane = e.plane; moved = null; }
+        Kept(StrokeLog.Entry e, int plane, int[] box, Moved moved) { this.e = e; laid = null; this.box = box; this.plane = plane; this.moved = moved; }
+    }
+    /**
+     * The Lasso carrying kept strokes (the spec's section 5; the owner, 2026-12-05, asked whether copying or moving turns
+     * everything to pixels: "maybe that's the next thing"; 2026-12-06, of straight moves and copies first: "yes"). A
+     * piece's pixels are its plane's inside the loop when lifted, laid as a sheet where it was put ({@link LassoPlanes});
+     * so are its kept strokes': those drawn before the lift, drawn again where they were at any grid, the points inside
+     * the loop taken ({@code from} null: the cut) or laid {@code dx, dy} page px on ({@link SharpStrokes.GridPage#lay}),
+     * in their place among the plane's strokes. At 1 to a pixel that is the page's own arithmetic, so the match holds;
+     * finer, the loop cuts between a pixel's points.
+     */
+    static final class Moved {
+        /** The loop, {@code x, y} pairs, page px ({@link StrokeLog.Entry#loop}). */
+        private final float[] loop;
+        /** The loop's box, page px {left, top, right, bottom}. */
+        private final int[] box;
+        private final int dx, dy;
+        /** The piece's plane's strokes before its lift: the first {@code count} of {@code from} lying on {@code plane}; null: a cut. */
+        private final List<Kept> from; private final int count, plane;
+        Moved(float[] loop, int[] box, int dx, int dy, List<Kept> from, int count, int plane) { this.loop = loop; this.box = box; this.dx = dx; this.dy = dy; this.from = from; this.count = count; this.plane = plane; }
+        /** Done to {@code page}, grid {@code k}'s points of page px {@code x, y, w × h}. */
+        void on(int x, int y, int w, int h, int pageWidth, int pageHeight, int k, SharpStrokes.GridPage page) {
+            // What of the piece, where it was lifted, lands in the area.
+            int x0 = Math.max(0, Math.max(box[0], x - dx)), y0 = Math.max(0, Math.max(box[1], y - dy));
+            int x1 = Math.min(pageWidth, Math.min(box[2], x + w - dx)), y1 = Math.min(pageHeight, Math.min(box[3], y + h - dy));
+            if (x0 >= x1 || y0 >= y1) return;
+            SharpStrokes.GridPage piece = null;
+            if (from != null) {
+                List<Kept> there = new ArrayList<>();
+                for (int i = 0; i < count; i++) { Kept s = from.get(i); if (s.plane == plane && s.box[0] < x1 && s.box[2] > x0 && s.box[1] < y1 && s.box[3] > y0) there.add(s); }
+                if (there.isEmpty()) return;
+                piece = draw(x0, y0, x1 - x0, y1 - y0, pageWidth, pageHeight, there, k);
+            }
+            float[] crossings = new float[loop.length / 2];
+            int across = (x1 - x0) * k;
+            for (int row = 0; row < (y1 - y0) * k; row++) {
+                int found = FloatingSelection.crossings(loop, loop.length / 2, y0 + (row + .5f) / k, crossings), pair = 0;
+                int to = ((y0 + dy - y) * k + row) * page.width + (x0 + dx - x) * k;
+                for (int col = 0; col < across; col++) {
+                    float px = x0 + (col + .5f) / k;
+                    while (pair < found && crossings[pair] <= px) pair++;
+                    if (pair % 2 == 0) continue;
+                    if (piece == null) page.lift(to + col); else page.lay(to + col, piece, row * across + col);
+                }
+            }
+        }
     }
     /** The page's kept strokes as its Undo step stands, in the order drawn; their brushes worked out once. */
     List<Kept> kept(ToneDocument page) { return kept(page, laid); }
-    /** As above, the brushes worked out kept in {@code laid} (a host without the view's thread: the browser's). */
+    /** As above, the brushes worked out kept in {@code laid} (a host without the view's thread: the browser's); the Lasso's pieces among them ({@link Moved}). */
     static List<Kept> kept(ToneDocument page, java.util.Map<StrokeLog.Entry, Object> laid) {
         List<Kept> out = new ArrayList<>();
-        for (StrokeLog.Entry e : page.replay()) {
+        List<StrokeLog.Entry> log = page.replay();
+        // How many of {@code out} came before each lift.
+        java.util.Map<StrokeLog.Entry, Integer> before = null;
+        for (int i = 0; i < log.size(); i++) {
+            StrokeLog.Entry e = log.get(i);
+            if (e.lifted() != null && !out.isEmpty()) { if (before == null) before = new java.util.IdentityHashMap<>(); before.put(e, out.size()); }
+            if (e.kind == StrokeLog.PLACE && before != null && e.place.back > 0 && e.place.back <= i) moved(e, log.get(i - e.place.back), before, out);
             if (!e.sharp()) continue;
             Object k = laid.get(e);
             if (k == null) {
@@ -237,6 +304,35 @@ final class SharpView {
             if (k instanceof Kept) out.add((Kept) k);
         }
         return out;
+    }
+    /**
+     * Placing {@code e} of the piece {@code lift} took, added to {@code out} for each plane of the lift's layers with kept
+     * strokes before it: its cut, and the piece laid on the same plane.
+     * shortcut: only a piece put down at its own size and unturned (its pixels land whole, {@link
+     * FloatingSelection#align}), and on the layers it came off; resized, turned or laid on other layers its strokes show
+     * as pixels, as before. Those need a looser match than the page's bytes: the next step, if moved marks still come
+     * out soft.
+     */
+    private static void moved(StrokeLog.Entry e, StrokeLog.Entry lift, java.util.Map<StrokeLog.Entry, Integer> before, List<Kept> out) {
+        StrokeLog.Lifted l = lift.lifted();
+        Integer count = before.get(lift);
+        StrokeLog.Place p = e.place;
+        if (l == null || count == null) return;
+        float fx = p.centerX - l.w / 2f - l.x, fy = p.centerY - l.h / 2f - l.y;
+        int dx = Math.round(fx), dy = Math.round(fy);
+        boolean drop = p.drop && p.scale == 1 && p.angle == 0 && fx == dx && fy == dy;
+        float[] loop = lift.loop();
+        int[] box = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
+        for (int i = 0; i < loop.length; i += 2) {
+            box[0] = Math.min(box[0], (int) Math.floor(loop[i])); box[2] = Math.max(box[2], (int) Math.ceil(loop[i]));
+            box[1] = Math.min(box[1], (int) Math.floor(loop[i + 1])); box[3] = Math.max(box[3], (int) Math.ceil(loop[i + 1]));
+        }
+        java.util.Set<Integer> planes = new java.util.LinkedHashSet<>();
+        for (int i = 0; i < count; i++) { int layer = out.get(i).plane & 15; if (layer == l.wash || layer == l.ink) planes.add(out.get(i).plane); }
+        for (int plane : planes) {
+            if (p.cut) out.add(new Kept(e, plane, box, new Moved(loop, box, 0, 0, null, 0, plane)));
+            if (drop) out.add(new Kept(e, plane, new int[]{box[0] + dx, box[1] + dy, box[2] + dx, box[3] + dy}, new Moved(loop, box, dx, dy, out, count, plane)));
+        }
     }
 
     /**
@@ -262,7 +358,7 @@ final class SharpView {
                 for (int r = 0; r < h; r++) { System.arraycopy(t[i], (y + r) * page.width + x, tones[i], r * w, w); System.arraycopy(a[i], (y + r) * page.width + x, alpha[i], r * w, w); }
                 List<Kept> on = null;
                 for (Kept s : here) {
-                    ToneDocument.Layer plane = page.addressed(s.e.plane);
+                    ToneDocument.Layer plane = page.addressed(s.plane);
                     if (plane != null && plane.tones == t[i]) { if (on == null) on = new ArrayList<>(); on.add(s); }
                 }
                 strokes.add(on);
@@ -364,11 +460,22 @@ final class SharpView {
         return page;
     }
     private static SharpStrokes.GridPage draw(int x, int y, int w, int h, int pageWidth, int pageHeight, List<Kept> on, int k) {
+        // A doubled print's second pass comes from its marks beside the area: drawn that much wider, on the page, then cut.
+        int m = 0;
+        for (Kept s : on) if (s.laid != null) m = Math.max(m, SharpStrokes.margin(s.laid.r));
+        if (m > 0) {
+            int left = Math.max(0, x - m), top = Math.max(0, y - m);
+            return lay(left, top, Math.min(pageWidth, x + w + m) - left, Math.min(pageHeight, y + h + m) - top, pageWidth, pageHeight, on, k).part((x - left) * k, (y - top) * k, w * k, h * k);
+        }
+        return lay(x, y, w, h, pageWidth, pageHeight, on, k);
+    }
+    private static SharpStrokes.GridPage lay(int x, int y, int w, int h, int pageWidth, int pageHeight, List<Kept> on, int k) {
         FineGrid grid = FineGrid.over(k, x, y, w, h, pageWidth, pageHeight);
         SharpStrokes.GridPage page = new SharpStrokes.GridPage(grid.width, grid.height);
         // Each stroke's paper (the page's surface, or with none the brush's own), read at the grid's points, kept across the strokes.
         java.util.Map<BrushTexture, StrokePaper> papers = new java.util.EnumMap<>(BrushTexture.class);
         for (Kept s : on) {
+            if (s.moved != null) { s.moved.on(x, y, w, h, pageWidth, pageHeight, k, page); continue; }
             StrokePaper paper = s.laid.r == null ? null : papers.computeIfAbsent(s.laid.r.paper, t -> new StrokePaper(t).on(grid));
             int wide = SharpStrokes.draw(s.e, s.laid, paper, grid, page, SharpStrokes.cull(s.widest));
             if (s.widest < 0) s.widest = wide;

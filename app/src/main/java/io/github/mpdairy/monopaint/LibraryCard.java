@@ -145,10 +145,12 @@ final class LibraryCard {
     static final String PAGE_SETTINGS = "Page Settings", SHOW_THROUGH = "Show Through", NOTEBOOKS = "Notebook's", GHOST = "Ghost";
     /**
      * The foot, a row of the list's room: Export Page (2026-10-28: the page's PDF, PNG or Layers, {@link PageExport}),
-     * then Delete (the owner, 2026-10-23: "remove some of the other stuff on the bottom.. duplicate move up etc."; the
-     * drawing screen's menu has no Delete Page, so it stays here).
+     * Duplicate (the page copied right after it, {@link DrawingBook#duplicateStack}; the owner, 2026-12-06, after it went
+     * with the side column's layers menu: "did we have a duplicate page feature in superdood? it seems to be missing",
+     * "yes i want it back"), then Delete (the owner, 2026-10-23: "remove some of the other stuff on the bottom.. duplicate
+     * move up etc."; the drawing screen's menu has no Delete Page, so it stays here).
      */
-    static final String EXPORT_PAGE = "Export Page", DELETE = "Delete";
+    static final String EXPORT_PAGE = "Export Page", DUPLICATE = "Duplicate", DELETE = "Delete";
     static final int ACTION_ROWS = 1;
     /** Delete's height in rows {@code rowHeight} dp tall: a button's 44 dp, less in a shorter row. */
     static float actionHeight(float rowHeight) { return Math.min(44, rowHeight - 2); }

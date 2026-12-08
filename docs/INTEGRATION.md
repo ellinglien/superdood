@@ -6067,3 +6067,43 @@ classes: `Prompts` gone; `Fridge`, `FridgeWindow`, `NotebookOptions`, `BookOptio
 `NotebookTemplate`, `DrawingBook`, `LibraryCard`, `NotebookScreens`, `PaintActivity`. No upstream or engine file. Old
 files still read: the INKT record and the recovery's INKTOBER marker are read and dropped; a page's `prompt:` key stays
 in the file and shows as a plain page. The server: `/fridge/api/words` is empty and `word=` is ignored, for 1.3.
+
+## The Lasso carries kept strokes (2026-12-06)
+
+The owner, of moved and copied marks turning to pixels: "maybe that's the next thing"; of straight moves and copies
+first: "yes" (docs/superpowers/specs/2026-11-04-vector-dry-brushes-design.md, "The Lasso carries strokes"). **The engine
+is untouched.**
+
+| File | Change | Why |
+|---|---|---|
+| `FloatingSelection` (upstream) | +16 −9 `crossings` | `inside`'s row of loop crossings, taken out as it was, so `SharpView.Moved` cuts and lays a piece's strokes by the Lasso's own rule at a finer grid's points. Generic: no. |
+| `ToneDocument` (upstream) | `logLift` +1 argument | The piece as lifted (`StrokeLog.Lifted`), kept with its lift. |
+
+Superdood's: `StrokeLog` (`Lifted`, `encodeLifts`, `withLifts`), `DocumentCodec` (the LIFT section), `LassoPlanes.lift`,
+`SharpView` (`Moved`, `Kept.plane`), `SharpStrokes.GridPage` (`lift`, `lay`). **Checks:** `SharpChecks.lasso`.
+
+## Duplicate, and a page's log through a page turn (2026-12-06)
+
+The owner: "did we have a duplicate page feature in superdood? it seems to be missing"; "yes i want it back sae
+behavior, preserve strokes and stuff as well". **The engine is untouched.**
+
+| File | Change | Why |
+|---|---|---|
+| `DrawingBook` (upstream) | `duplicatePage` → `duplicateStack(place)` | The copy is a page of its own again (upstream's behaviour; a layer stacked on its original since 2026-10-21), every layer of the stack, through `take` and `restore`; its bytes its own. `duplicatePage` stays, upstream's name for the page drawn on. |
+| `ToneDocument` (upstream) | `dropHistory` +1 | The Replay log keeps the entries whose steps are done when the Undo goes (`StrokeLog.saved`): they were tied to steps no longer there, so hidden, and a page packed then lost them. Superdood's log, so not generic. |
+
+Superdood's: `StrokeLog` (`Entry.at` keeps its packed bytes and itself when nothing changes; `saved` likewise),
+`LibraryCard.DUPLICATE`, `NotebookScreens` (the foot's button), `PaintActivity.duplicateStack`. **Checks:**
+`PageStacksChecks.duplicate` and `turned` (fails without the `dropHistory` line), `NotebookFileChecks`.
+
+## A step back from the page; the locked padlock (2026-12-07)
+
+The owner: "zooming out more than the page size, to take a step back"; "can we make locked more distinctive? inverted
+color or something". **The engine is untouched.**
+
+| File | Change | Why |
+|---|---|---|
+| `CanvasViewport` (upstream) | `STEP_BACK`, `minZoom`, `gesture` | A pinch out stops at 60% of the fitted page (100% till now, the owner's rule of 2026-10-29), the page centred whichever way it is smaller than the view. Sideways (the whole page), Zen Mode (`cover`) and the browser (`whole`) as before. |
+
+Superdood's: `ZoomButton` (the closed padlock paper on a box of ink), `DrawLayout.ZOOM_BOX` (the button 6 dp wider for
+it). **Checks:** `ZoomFitChecks`, `PinchPanChecks`, `DrawLayoutChecks.zoom`; `ViewportChecks` (upstream's, run by hand).

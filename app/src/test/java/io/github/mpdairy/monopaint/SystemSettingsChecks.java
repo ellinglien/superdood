@@ -55,6 +55,8 @@ public final class SystemSettingsChecks {
         check(source("BrushTestPad").contains("SystemSettings.flashes(false,") && !source("BrushTestPad").contains("Ui.cleanWindow("), "The test area's redraw asks the gate");
         check(bar.contains("app.pad.refreshAsked(\"Refresh button\")") && pad.contains("else refreshAsked(tap.label + \" tap\");"), "Refresh, the button or a tap, is asked for");
         check(bar.contains("EdgeHold.Choice choice = app.prefs.edgeHold();"), "The edge strip hold reads its choice");
+        check(pad.contains("return !eraserEnd && app.prefs.holdSnap() && (tool") && source("SystemSettingsPanel").contains("row(app, list, SystemSettings.HOLD_SNAP, SystemSettings.HOLD_SNAP_NOTE, onOff, prefs.holdSnap() ? 0 : 1, 2, i -> prefs.setHoldSnap(i == 0));")
+                && source("PaintPreferences").contains("boolean holdSnap() { return flag(\"hold_snap\", true); }"), "Hold to Snap, on at first, has its row, and off no stroke snaps");
         check(source("SystemSettingsPanel").contains("if (app.canSimulate())\n            row(app, list, SystemSettings.NOMAD_SIZE,") && source("SystemSettingsPanel").contains("i -> app.setSimulating(i == 0));"), "Nomad Size: one row, only on a tablet that simulates one, switching the simulation");
         check(source("SystemSettingsPanel").contains("if (!prefs.fridgeTablet().isEmpty()) {\n            row(app, list, SystemSettings.FRIDGE_NAME, null, new String[]{")
                         && source("SystemSettingsPanel").contains("row(app, list, SystemSettings.FRIDGE, Fridge.STOP_NOTE, new String[]{Fridge.STOP}, -1, 1,")

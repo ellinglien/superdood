@@ -38,6 +38,7 @@ final class SystemSettingsPanel {
         row(app, list, SystemSettings.EDGE_HOLD, SystemSettings.EDGE_HOLD_NOTE, holdLabels, prefs.edgeHold().ordinal(), holds.length, i -> prefs.setEdgeHold(holds[i]));
         if (app.canSimulate())
             row(app, list, SystemSettings.NOMAD_SIZE, SystemSettings.NOMAD_SIZE_NOTE, onOff, app.simulating() ? 0 : 1, 2, i -> app.setSimulating(i == 0));
+        row(app, list, SystemSettings.HOLD_SNAP, SystemSettings.HOLD_SNAP_NOTE, onOff, prefs.holdSnap() ? 0 : 1, 2, i -> prefs.setHoldSnap(i == 0));
         row(app, list, SystemSettings.ZEN_FAN, SystemSettings.ZEN_FAN_NOTE, new String[]{SystemSettings.CLOSES, SystemSettings.STAYS_OPEN}, prefs.zenFanStays() ? 1 : 0, 2, i -> prefs.setZenFanStays(i == 1));
         if (!prefs.fridgeTablet().isEmpty()) {
             row(app, list, SystemSettings.FRIDGE_NAME, null, new String[]{prefs.fridgeName().isEmpty() ? SystemSettings.ADD_NAME : prefs.fridgeName()}, 0, 1, i -> app.fridge.rename(app::systemSettingsRedrawn));

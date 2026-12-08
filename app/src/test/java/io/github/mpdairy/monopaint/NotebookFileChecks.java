@@ -159,8 +159,9 @@ public final class NotebookFileChecks {
         check(book.count() == 3 && book.picture(0)[0] == 11 && book.picture(1)[0] == 2 && book.cover() == 1, "A deleted page's picture goes, the rest move with their pages, the cover too");
         book.select(1); book.duplicatePage();
         check(book.count() == 4 && book.picture(2)[0] == 2 && book.cover() == 1, "A duplicated page shares its picture");
+        // The copy made a layer stacked on it (Stage 3c): its bottom deleted, the stack stays, its new bottom the picture.
+        book.setTracing(PageStacksChecks.linked(false, false, true, false));
         book.select(1); book.deletePage();
-        // The copy is a layer stacked on it (Stage 3c): the stack stays, its new bottom the picture.
         check(book.cover() == 1, "Deleting the bottom layer of the cover picture's page: the layer on it keeps the picture");
         book.setCover(-1);
         book.addPage();

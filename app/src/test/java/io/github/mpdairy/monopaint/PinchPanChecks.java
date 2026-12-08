@@ -111,7 +111,8 @@ public final class PinchPanChecks {
             }
             check(v.percent() > 200 && v.percent() <= 800, "A wide pinch zooms in, at most 800%: " + v.percent() + "%");
             v.gesture(.01f, vw / 2f, vh / 2f, vw / 2f, vh / 2f);
-            check(v.percent() == 100 && v.x == 0 && v.y == 0, "Pinched inward, the page is fitted again");
+            check(v.percent() == 60 && Math.abs(2 * v.x + (swapped ? h : w) * v.scale() - vw) <= 1 && Math.abs(2 * v.y + (swapped ? w : h) * v.scale() - vh) <= 1,
+                    "Pinched inward, the page a step back from the fit, centred (2026-12-07): " + v.percent() + "% at " + v.x + ", " + v.y);
             v.gesture(4, 100, 100, 100, 100); v.reset(); v.configure(vw, vh, swapped ? h : w, swapped ? w : h);
             check(v.percent() == 100 && v.x == 0 && v.y == 0, "A new page or a turn of the tablet starts fitted (CanvasViewport.reset)");
         }

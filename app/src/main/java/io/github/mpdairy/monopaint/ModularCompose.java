@@ -214,12 +214,15 @@ final class ModularCompose {
     /** One lattice row of a buffer and of the same row at the offset, for {@link #ghost}. */
     private float[] ghostRow, ghostFrom;
     /** {@code rect} with the pixels its second pass reaches, at the offset. */
-    private int[] misregistered(int[] rect) { return new int[]{rect[0], rect[1], rect[2] + r.screen.misX, rect[3] + r.screen.misY}; }
+    private int[] misregistered(int[] rect) { return new int[]{rect[0], rect[1], rect[2] + misX(), rect[3] + misY()}; }
+    /** The second pass's offset in this page's points: page pixels, a fine grid's that many to each ({@link StrokePaper#points}; a kept stroke drawn finer, {@link SharpStrokes}). */
+    private int misX() { return r.screen.misX * (paper == null ? 1 : paper.points()); }
+    private int misY() { return r.screen.misY * (paper == null ? 1 : paper.points()); }
     /** {@code from} with its second pass brought up to date over {@code rect} (page pixels, inclusive), kept for the stroke. */
     private FloatTiles ghost(FloatTiles from, int[] rect) {
         FloatTiles g = ghosts.get(from);
         if (g == null) ghosts.put(from, g = new FloatTiles(width, height, from.fill, from.shift));
-        int s = from.shift, half = (1 << s) >> 1, dx = (r.screen.misX + half) >> s, dy = (r.screen.misY + half) >> s;
+        int s = from.shift, half = (1 << s) >> 1, dx = (misX() + half) >> s, dy = (misY() + half) >> s;
         int x0 = Math.max(0, rect[0]) >> s, x1 = Math.min(width - 1, rect[2]) >> s, y0 = Math.max(0, rect[1]) >> s, y1 = Math.min(height - 1, rect[3]) >> s;
         x1 = Math.min(x1 + 1, from.latticeWidth - 1); y1 = Math.min(y1 + 1, from.latticeHeight - 1);
         int n = x1 - x0 + 1;

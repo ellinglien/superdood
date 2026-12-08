@@ -6,7 +6,9 @@ package io.github.mpdairy.monopaint;
  * bar and the brush line leave (PaintActivity.showInkWashBar's layout, in px). Every page, whatever screen it was made
  * on, shows whole, centred, at the fitted scale (but an upright page on a screen turned sideways fills the width, its
  * top showing: the owner, 2026-10-28); Zen Mode's whole screen fits it again; Zoom's double tap (a reset) comes
- * back to exactly that view; a pinch still stops at 100%. Locking Zoom keeps the view (PaintActivity, not here).
+ * back to exactly that view; a pinch out stops a step back from the fit, 60% of it, the page centred (the owner,
+ * 2026-12-07: "zooming out more than the page size, to take a step back"; at 100% till then). Locking Zoom keeps the view
+ * (PaintActivity, not here).
  */
 final class ZoomFitChecks {
     static final float DENSITY = 1.875f;  // the Manta's and the Nomad's 300 dpi
@@ -15,6 +17,11 @@ final class ZoomFitChecks {
     private static void whole(CanvasViewport v, int[] pad, int[] page, float whole) {
         check(whole < pad[0] / (float) page[0] && Math.abs(v.scale() - whole) < 1e-4 && Math.abs(2 * v.x + page[0] * v.scale() - pad[0]) <= 1 && Math.abs(2 * v.y + page[1] * v.scale() - pad[1]) <= 1,
                 "sideways, a pinch out stops at the whole page, centred: " + v.scale() + " at " + v.x + ", " + v.y);
+    }
+    /** Upright: a pinch out stops a step back from the fit {@code fit}, the page centred in the pad. */
+    private static void back(CanvasViewport v, int[] pad, int[] page, float fit) {
+        check(Math.abs(v.scale() - CanvasViewport.STEP_BACK * fit) < 1e-4 && Math.abs(2 * v.x + page[0] * v.scale() - pad[0]) <= 1 && Math.abs(2 * v.y + page[1] * v.scale() - pad[1]) <= 1,
+                "a pinch out stops a step back from the fit, centred: " + v.scale() + " of " + fit + " at " + v.x + ", " + v.y);
     }
     public static void main(String[] args) {
         for (int[] s : DrawLayoutChecks.SCREENS) {
@@ -29,11 +36,11 @@ final class ZoomFitChecks {
                 boolean sideways = pad[0] > pad[1] && page[1] > page[0];
                 float whole = Math.min(pad[0] / (float) page[0], pad[1] / (float) page[1]);
                 v.gesture(.01f, 0, 0, 0, 0);
-                if (sideways) whole(v, pad, page, whole); else check(v.scale() == scale, "a pinch out of the fit stays at the fit");
+                if (sideways) whole(v, pad, page, whole); else back(v, pad, page, scale);
                 v.gesture(3, pad[0] / 2f, pad[1] / 2f, pad[0] / 3f, pad[1] / 3f);
                 check(v.scale() > (sideways ? whole : scale) && !v.untouched(), "a pinch zooms in");
                 v.gesture(30, pad[0] / 2f, pad[1] / 2f, pad[0] / 3f, pad[1] / 3f); v.gesture(.01f, 0, 0, 0, 0);
-                if (sideways) whole(v, pad, page, whole); else check(Math.abs(v.scale() - 1) < 1e-4, "a pinch out still stops at 100%");
+                if (sideways) whole(v, pad, page, whole); else back(v, pad, page, scale);
                 v.reset(); v.configure(pad[0], pad[1], page[0], page[1]);
                 check(v.x == x && v.y == y && v.scale() == scale, "the double tap comes back to exactly the fit");
                 // Zen Mode while fitted: the page fitted again in the whole screen; and back out.
@@ -52,7 +59,7 @@ final class ZoomFitChecks {
     }
     /**
      * The page bar hidden (the menu's Page Bar; the owner, 2026-11-06: fill the room's height): upright, the Manta's page
-     * fills the room's height, its sides cropped evenly, and that is the fit (a double tap, a pinch out); sideways it
+     * fills the room's height, its sides cropped evenly, and that is the fit (a double tap; a pinch out a step back from it); sideways it
      * still fills the width; Zen Mode's own fit wins.
      */
     static void pageBarHidden(int[] manta) {
@@ -65,9 +72,9 @@ final class ZoomFitChecks {
         check(crop == 28 && w == 1841 && v.percent() == 103 && Math.abs(w - room[0] - 2 * crop) <= 1, "its sides cropped evenly: " + w + " px wide, " + crop + " px off each side, " + v.percent() + "%");
         float scale = v.scale(), x = v.x;
         v.gesture(.01f, 0, 0, 0, 0);
-        check(v.scale() == scale && v.x == x, "a pinch out stays at the filled fit");
+        back(v, room, manta, scale);
         v.gesture(3, room[0] / 2f, room[1] / 2f, room[0] / 3f, room[1] / 3f); v.gesture(.01f, 0, 0, 0, 0);
-        check(Math.abs(v.scale() - scale) < 1e-4, "a pinch out stops at the filled fit");
+        back(v, room, manta, scale);
         v.reset(); v.configure(room[0], room[1], manta[0], manta[1]);
         check(v.scale() == scale && v.x == x && v.y == 0, "the double tap comes back to the filled fit");
         v.tall = false; v.reset(); v.configure(room[0], room[1], manta[0], manta[1]);
@@ -78,7 +85,7 @@ final class ZoomFitChecks {
         int[] zen = panel(DrawLayoutChecks.SCREENS[0]);
         v.cover = true; v.reset(); v.configure(zen[0], zen[1], manta[0], manta[1]);
         check(v.scale() == Math.max(zen[0] / (float) manta[0], zen[1] / (float) manta[1]), "Zen Mode keeps its own fit");
-        System.out.println("PASS: the page bar hidden, the Manta's upright page fills the room's height (" + w + " x " + room[1] + " px at " + Math.round(scale * 100) + "%, " + crop + " px off each side), the fit for the double tap and a pinch out; sideways and Zen Mode as before");
+        System.out.println("PASS: the page bar hidden, the Manta's upright page fills the room's height (" + w + " x " + room[1] + " px at " + Math.round(scale * 100) + "%, " + crop + " px off each side), the fit for the double tap, a pinch out a step back from it; sideways and Zen Mode as before");
     }
     /**
      * The backdrop (the owner, 2026-10-27: "a background for when the canvas is < 100% and you can see it ... (lines)"):

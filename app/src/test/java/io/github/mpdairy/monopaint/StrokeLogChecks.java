@@ -29,7 +29,7 @@ public final class StrokeLogChecks {
             System.out.println(java.util.Arrays.hashCode(tones));
             return;
         }
-        roundTrip(); garbage(); versionOne(); fits(); player(); ends(); history(); veil(); file(); keepsWet(); replayRun(); replaysAll(); untouched(); veiledOnlyPens(); settledThere(); replaysMore(); mergedOld(); pixels();
+        roundTrip(); garbage(); versionOne(); fits(); player(); ends(); history(); veil(); file(); keepsWet(); replayRun(); replaysAll(); untouched(); veiledOnlyPens(); settledThere(); replaysMore(); mergedOld(); pixels(); limit();
         System.out.println("PASS: Record and Replay: a stroke's brush, size, grey and samples (half pixels, pressure, tilt, timing) keep through the log's bytes; "
                 + "bytes that are cut, wrong or too big give no log; at the cap the oldest strokes go, not the new one; the player feeds every sample once, in order, a chunk of pen time a step, each stroke begun and ended once; the pen or a finger landing ends a replay, a resting hand (a palm landing, any contact moving or lifting) doesn't; "
                 + "on a page Undo hides a stroke and Redo shows it, a new stroke drops the undone ones, Clear page hides the strokes before it and Undo brings them back; "
@@ -45,9 +45,26 @@ public final class StrokeLogChecks {
                 + "washes the Manta settles on its worker to their end replay settled to their end; "
                 + "Fill in (a shape it starts in, a loop on open paper), shapes (outline, filled, a line, on the ink and on the wash), a placed picture and Merge Down replay to the same page, every plane (Merge Down within rounding), from the page and from its file, Undo hiding the merge; "
                 + "Merge Old Layers replays from the layers as they were, opacity too, to the same page; "
-                + "a picture too big for its share of the section is kept smaller, an earlier entry still kept, and replays at its place and size");
+                + "a picture too big for its share of the section is kept smaller, an earlier entry still kept, and replays at its place and size; "
+                + "a page keeps a million samples: 300,000 of them, past the megabyte a section was, read back whole from the log's bytes and from the page's file, packed the same each time");
     }
     static void check(boolean ok, String what) { if (!ok) throw new AssertionError(what); }
+
+    /** A page keeps a million samples (the owner, 2026-12-05: "yes raise the limit"): a log past the limits before reads back whole, through the page's file too. */
+    static void limit() throws IOException {
+        check(StrokeLog.MOST_SAMPLES == 1000000 && StrokeLog.MOST_PIXELS == 1 << 18, "a million samples a page; a picture's share as readers from before take it");
+        StrokeLog log = StrokeLog.NONE;
+        for (int k = 0; k < 30; k++) log = log.added(stroke(0, 10000, k), 0);
+        byte[] bytes = log.encode();
+        StrokeLog back = StrokeLog.decode(bytes);
+        check(log.samples() == 300000 && bytes.length > 1 << 20 && bytes.length <= StrokeLog.MOST_BYTES, "300,000 samples, past the megabyte a section was: " + bytes.length);
+        check(back != null && back.strokes().size() == 30 && back.samples() == 300000 && same(back.strokes().get(0), log.strokes().get(0)) && same(back.strokes().get(29), log.strokes().get(29)), "read back whole, the oldest too");
+        check(java.util.Arrays.equals(log.encode(), bytes) && java.util.Arrays.equals(back.encode(), bytes), "packed the same each time");
+        ToneDocument d = InkWashLayers.blank(W, H);
+        d.placeLog(log);
+        ToneDocument read = DocumentCodec.read(new java.io.ByteArrayInputStream(file(d)));
+        check(read.replay().size() == 30 && same(read.replay().get(0), log.strokes().get(0)), "the page's file keeps them all: " + read.replay().size());
+    }
 
     /**
      * Logging the stroke just finished (DrawingPad does, after its finish) leaves what its lift left wet to settle: a
@@ -93,11 +110,12 @@ public final class StrokeLogChecks {
                 && e.dt[1] == 8 && Float.isNaN(e.tiltX(0)) && e.tiltX(1) == -11 && e.pressure(1) == 1, "as a pen stroke, its samples as written");
         check(StrokeLog.decode(new byte[]{3, 0}) == null && StrokeLog.decode(new byte[]{2, 1, 99}) == null, "a version or a kind this reader doesn't know reads as none");
     }
-    /** The bytes never pass {@link StrokeLog#MOST_BYTES} (an older reader refuses a longer section): the newest entries that fit. */
+    /** The bytes never pass {@link StrokeLog#MOST_BYTES}: the newest entries that fit. */
     static void fits() {
         StrokeLog log = StrokeLog.NONE;
-        String code = CODE + ".".repeat(60);
-        for (int k = 1; k <= 20000; k++) { StrokeLog.Recorder r = new StrokeLog.Recorder(code, 4, 1); r.add(k % 200, k / 200, .5f, 0, 0, 0); r.add(k % 200 + 1, k / 200, .5f, 0, 0, 1); log = log.added(r.done(k), k); }
+        // Long codes: past the section's 8 MB well before the samples' cap.
+        String code = CODE + ".".repeat(2000);
+        for (int k = 1; k <= 6000; k++) { StrokeLog.Recorder r = new StrokeLog.Recorder(code, 4, 1); r.add(k % 200, k / 200, .5f, 0, 0, 0); r.add(k % 200 + 1, k / 200, .5f, 0, 0, 1); log = log.added(r.done(k), k); }
         byte[] bytes = log.encode();
         StrokeLog back = StrokeLog.decode(bytes);
         java.util.List<StrokeLog.Entry> all = log.strokes(), kept = back.strokes();

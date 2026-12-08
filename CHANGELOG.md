@@ -3,7 +3,60 @@
 User-facing changes since the last release. Add an entry under **Unreleased**
 with each change; when cutting a release, retitle that section with the new version.
 
-## Unreleased
+## 1.6 (2026-12-08)
+
+- **Step back from the page** (2026-12-07, the owner, after Procreate: "i often liked zooming out more than the page
+  size, to take a step back and look at the gestalt of the page.. can we add a feature to allow zooming out a little
+  bit?"): a pinch out no longer stops at the whole page. It goes on to 60% of it, the page centred in the room with
+  the backdrop's lines round it. A double tap on Zoom fits the page again. Sideways a pinch out still stops at the
+  whole page, and Zen Mode still shows no room.
+- **A locked Zoom shows** (2026-12-07, the owner: "it's too subtle to see the lock icon vs the unlocked icon.. can we
+  make locked more distinctive? inverted color or something"): the closed padlock is white on a black box; the open one
+  is plain, as before.
+- **Duplicate is back** (2026-12-06, the owner: "did we have a duplicate page feature in superdood? it seems to be
+  missing"; "yes i want it back sae behavior, preserve strokes and stuff as well"): Page Settings has a Duplicate
+  button again, between Export Page and Delete. It copies the page right after itself as a page of its own, every
+  layer of it, and turns to the copy. The copy keeps its strokes: Replay plays them, and its pens and pencils stay
+  sharp when zoomed, in High Res and in Super Res. It starts with no Undo and no star, and a timed page's copy starts
+  its own clock. Duplicate went missing on 2026-10-24, when the layers menu left the side bar.
+- **A quick page turn no longer loses a page's strokes** (2026-12-06, found making Duplicate keep them): turning the
+  page, switching layer or adding a page within a few seconds of the last stroke (before the app had quietly saved)
+  dropped every stroke drawn on that page in that sitting from its history. The drawing itself was never touched, but
+  Replay no longer played those strokes and they came out soft when zoomed and in High Res. A page turned back to also
+  showed nothing sharp until its next stroke. Now a page's strokes stay when its Undo is let go. Strokes already lost
+  this way stay lost.
+- **Moved and copied marks stay sharp** (2026-12-05, the owner: "does copying or moving something... does it convert
+  everything to pixels? maybe that's the next thing"; 2026-12-06, of straight moves and copies first: "yes"): the
+  Lasso put a piece down as pixels, so pens and pencils moved, duplicated or pasted came out soft when zoomed, in High
+  Res and in Super Res. Now a piece put down at its own size and unturned takes its strokes with it: they are drawn
+  again where it landed, cut along the loop. Only pieces lifted from this version on, on the page they came from; a
+  piece resized or turned is still pixels, and so is one pasted on another page. An older version opens these pages
+  as before and shows moved marks as pixels.
+- **Super Res** (2026-12-05, the owner: "bigger prints are most imp"; 2026-11-24: "can we create an even higher res
+  version perhaps? like, super res?"): Export Page's PNG has a fourth size, Super Res, four times the page (a Manta
+  page 7140 × 9548, at 1200 dpi). The pens, pencils and the other strokes kept sharp are drawn again at that size; the
+  rest (washes, textures, strokes no longer kept) is laid smooth between the page's pixels, as in High Res. The PNG's
+  only: Layers stops at High Res, where its file is already large.
+- **A page keeps ten times the strokes** (2026-12-05, the owner: "yes raise the limit"): a page kept its newest 100,000
+  pen samples for Replay and for drawing its lines sharp when zoomed, in High Res and in Super Res; a detailed page
+  passed that, and its earliest lines came out soft. It keeps 1,000,000 now. Only lines drawn from this version on
+  gain: what a page had already let go stays as it is. A very detailed page's part of the notebook file grows (to
+  about 5 MB at the most, from about half of one) and it takes longer to save, on the Manta about 0.2 s for each
+  100,000 samples. An older version opens such a page without its Replay and without sharp lines, and saving it
+  there drops them for good.
+- **Hold to Snap can be turned off** (2026-12-05, the owner: "it's useful but sometimes it happens when i dont want
+  it"): System Settings has a Hold to Snap row, On as before or Off. Off, a stroke held still at its end stays as drawn.
+- **High Res is smooth where it isn't sharp** (2026-12-05, the owner, asked how to "amp up the base quality": "yes sure
+  good ! make those changes"): what High Res couldn't draw again (washes, textures, smudges, strokes from older
+  versions) came out as the page's pixels doubled, each a 2 × 2 block. Now those points are laid between the page's
+  pixels, in the copy's own greys, so a line keeps its weight and its steps turn into a slope. The strokes drawn sharp
+  stay as they were and lend the paper beside them nothing; the template's guides, the magnets and Vector Ink's kind
+  in a Layers copy stay as they were too. In the PNG, the PDF's picture and Layers alike.
+- **White gel pen, White chalk and Riso are sharp** (2026-12-05, the owner: "yes sure good ! make those changes"): their
+  strokes are drawn again finer when zoomed and in High Res, as the pens and pencils are; Crayon scratch too, which
+  lays white the same way. White over a pen's lines, charcoal or a wash is crisp. Where White chalk crosses a pen's
+  line that part stays the page's pixels (the chalk sinks the pen's mark under it). Riso's doubled print is drawn
+  with its second pass. Strokes drawn before this version stay as they are.
 
 ## 1.5.1 (2026-11-24)
 

@@ -12,9 +12,9 @@ import java.util.Random;
 
 /**
  * Second Ink in the copies (docs/superpowers/specs/2026-11-09-second-ink-design.md, "Copies"): a page without second ink
- * exports the bytes it did before the copies had colour ({@link #BEFORE}); one with it exports an RGB PNG, its second-ink
+ * exports the bytes it did before the copies had colour ({@link #BEFORE}; High Res's, {@link #HIGH}); one with it exports an RGB PNG, its second-ink
  * marks in the notebook's ink at their depth, first ink and letters over them black, paper and magnets grey, at every
- * {@link ExportSize}, and its PDF page {@code /DeviceRGB}. With {@code hash}, prints {@link #plain}'s.
+ * {@link ExportSize}, and its PDF page {@code /DeviceRGB}. With {@code hash}, prints {@link #plain}'s two.
  */
 public final class SecondInkCopyChecks {
     static int checks;
@@ -22,13 +22,20 @@ public final class SecondInkCopyChecks {
 
     static final int W = 240, H = 320;
     static final long TODAY = 20000;
-    /** {@link #plain} as the version before the copies' colour (583462fc) wrote it. */
-    static final String BEFORE = "cb2902014ab9bcced604db794635d8cc20495d205f7e05bc256c0a8b2fb91499";
+    /**
+     * {@link #plain}'s Social, Page and PDF bytes as the version before the copies' colour (583462fc) wrote them: with
+     * High Res's among them cb290201… till 2026-12-05, when High Res was laid smooth; these, the same bytes then, were
+     * hashed apart with the version before that (7e6fdda3).
+     */
+    static final String BEFORE = "f2b6b14a92f716ab6c6070306be0836d61557ed0b9972c653a44299dd21b2a01";
+    /** {@link #plain}'s High Res bytes since High Res is laid smooth where it isn't sharp (2026-12-05; 6012cfee… before). */
+    static final String HIGH = "9d912680724c2410ee37651252cf8bda2ac3a3cf3c9e68737bcac36218fe7c67";
 
     public static void main(String[] args) throws Exception {
         Assets.install(Assets.folder(Assets.FOLDER));
-        if (args.length == 1 && args[0].equals("hash")) { System.out.println(plain()); return; }
-        check(plain().equals(BEFORE), "A page without second ink exports the PNG and PDF bytes it did before, at every size: " + plain());
+        if (args.length == 1 && args[0].equals("hash")) { System.out.println(plain(false) + " " + plain(true)); return; }
+        check(plain(false).equals(BEFORE), "A page without second ink exports the PNG and PDF bytes it did before, at Social and Page: " + plain(false));
+        check(plain(true).equals(HIGH), "A page without second ink exports the High Res bytes it did: " + plain(true));
         // Letters from here on: the hash above is of pages whose text boxes have none, whatever the machine's fonts.
         TextBoxes.type = new TextBoxChecks.DeskType();
         colour();
@@ -274,19 +281,26 @@ public final class SecondInkCopyChecks {
         folder.delete();
     }
 
-    /** A hash of pages without second ink as every copy writes them: each size's PNG, plain and Lined, the PDFs, a page shrunk for Social, a sharp one and one of two greys (a palette PNG). */
-    static String plain() throws Exception {
+    /**
+     * A hash of pages without second ink as every copy writes them: Social's and Page's PNG, plain and Lined, the PDFs, a
+     * page shrunk for Social and one of two greys (a palette PNG); or, with {@code high}, High Res's PNGs and a sharp
+     * page's PNG and PDF (its High Res picture).
+     */
+    static String plain(boolean high) throws Exception {
         java.security.MessageDigest sha = java.security.MessageDigest.getInstance("SHA-256");
         ToneDocument small = page(-1, 1);
         NotebookOptions lined = NotebookOptions.DEFAULT.withTemplate(NotebookTemplate.LINED);
-        for (ExportSize size : ExportSize.values()) for (NotebookOptions o : new NotebookOptions[]{NotebookOptions.DEFAULT, lined}) sha.update(copy(small, PageExport.PNG, size, o));
+        for (ExportSize size : new ExportSize[]{ExportSize.SOCIAL, ExportSize.PAGE, ExportSize.HIGH}) for (NotebookOptions o : new NotebookOptions[]{NotebookOptions.DEFAULT, lined}) if (size == ExportSize.HIGH == high) sha.update(copy(small, PageExport.PNG, size, o));
+        if (high) {
+            sha.update(copy(sharp(), PageExport.PNG, ExportSize.HIGH, NotebookOptions.DEFAULT));
+            sha.update(copy(sharp(), PageExport.PDF, ExportSize.PAGE, NotebookOptions.DEFAULT));
+            return hex(sha);
+        }
         sha.update(copy(small, PageExport.PDF, ExportSize.PAGE, lined));
         ByteArrayOutputStream now = new ByteArrayOutputStream();
         NotebookExport.pdf(now, "Ink", "Ink", packed(small), PageExportChecks.tiles(), null, NotebookOptions.DEFAULT, null, null, TODAY);
         sha.update(now.toByteArray());
         sha.update(copy(page(-1, 5), PageExport.PNG, ExportSize.SOCIAL, NotebookOptions.DEFAULT));
-        sha.update(copy(sharp(), PageExport.PNG, ExportSize.HIGH, NotebookOptions.DEFAULT));
-        sha.update(copy(sharp(), PageExport.PDF, ExportSize.PAGE, NotebookOptions.DEFAULT));
         // A page of two greys: the palette PNG.
         ToneDocument few = new ToneDocument(W, H);
         few.begin(1, ToneDocument.KIND_PEN);
@@ -295,6 +309,9 @@ public final class SecondInkCopyChecks {
         byte[] palette = copy(few, PageExport.PNG, ExportSize.PAGE, NotebookOptions.DEFAULT);
         if (palette[25] != 3) throw new AssertionError("(a page of two greys is a palette PNG)");
         sha.update(palette);
+        return hex(sha);
+    }
+    private static String hex(java.security.MessageDigest sha) {
         StringBuilder hex = new StringBuilder();
         for (byte b : sha.digest()) hex.append(String.format("%02x", b));
         return hex.toString();

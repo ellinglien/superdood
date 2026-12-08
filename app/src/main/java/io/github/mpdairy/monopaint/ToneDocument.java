@@ -408,8 +408,8 @@ final class ToneDocument {
         if(entry==null) return null;
         int n=Math.min(ticks,StrokeLog.MOST_TICKS); ticks=0; return entry.after(n,stepped);
     }
-    /** The Lasso's loop through {@code count} points ({@code x, y} pairs, on half pixels) just lifted a piece ({@link LassoPlanes#lift}): its entry, for the piece's placing to name. No revision. */
-    StrokeLog.Entry logLift(float[] points,int count) { StrokeLog.Entry lift=ticked(StrokeLog.Entry.lift(top(),points,count)); log=log.added(lift,Long.MAX_VALUE); return lift; }
+    /** The Lasso's loop through {@code count} points ({@code x, y} pairs, on half pixels) just lifted a piece ({@link LassoPlanes#lift}), {@code from} as lifted: its entry, for the piece's placing to name. No revision. */
+    StrokeLog.Entry logLift(float[] points,int count,StrokeLog.Lifted from) { StrokeLog.Entry lift=ticked(StrokeLog.Entry.lift(top(),points,count,from)); log=log.added(lift,Long.MAX_VALUE); return lift; }
     /** The piece lifted by {@code lift} just put down ({@code drop}, where {@code piece} lies) or taken from where it was ({@code cut}) as the newest step ({@link LassoPlanes#place}). */
     void logPlace(StrokeLog.Entry lift,boolean drop,boolean cut,FloatingSelection piece) {
         StrokeLog next=log.placed(lift,top(),Math.min(ticks,StrokeLog.MOST_TICKS),drop,cut,piece);
@@ -2976,7 +2976,12 @@ final class ToneDocument {
         while (historyBytes > HISTORY_BYTES && undo.size() > 1 && (undo.peekFirst().previous == null || historyBytes > PAGE_STEP_BYTES)) historyBytes -= undo.removeFirst().bytes;
     }
     /** Inkwash: no undo or redo left; a page turned away from (the owner, 2026-10-25: its undo can go, the fast switch back stays). */
-    void dropHistory() { undo.clear(); redo.clear(); historyBytes = 0; }
+    /**
+     * Inkwash: its Replay log keeps the entries whose steps are done, as a file's, tied to no step ({@link StrokeLog#saved}).
+     * Until 2026-12-06 they went with the Undo: a page turned away from showed no strokes until its next one, and packed
+     * meanwhile (a turn before a save had packed it) lost every stroke of the sitting from its log.
+     */
+    void dropHistory() { log=log.saved(top()); undo.clear(); redo.clear(); historyBytes = 0; }
     void trimHistory(int budget) {
         while(historyBytes>budget&&undo.size()>1)historyBytes-=undo.removeFirst().bytes;
         while(historyBytes>budget&&!redo.isEmpty())historyBytes-=redo.removeFirst().bytes;

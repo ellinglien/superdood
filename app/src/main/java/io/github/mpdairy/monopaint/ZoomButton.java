@@ -6,7 +6,8 @@ import android.graphics.drawable.Drawable;
 
 /**
  * The page bar's Zoom button ({@link PageTurner}, the owner, 2026-10-21: out of the side bar), MonoPaint's ({@code Toolbar}'s zoom button, {@link ZoomButtonTouch}) in Inkwash's look:
- * Phosphor's padlock, closed while zoom and pan are locked and open while two fingers may pinch and pan
+ * Phosphor's padlock, closed while zoom and pan are locked, paper on a box of ink (the owner, 2026-12-07: "can we make
+ * locked more distinctive? inverted color or something"), and open, plain, while two fingers may pinch and pan
  * ({@link PinchPan}), beside the zoom's percentage. Closed, it holds the app's turn too ({@link RotationPrompt}, the owner, 2026-11-10). A tap locks or unlocks, and the choice is kept ({@code
  * PaintActivity.toggleNavigationLock}); locking or unlocking keeps the view as it is; a second quick tap fits the whole
  * page, keeping the lock as it was ({@link ZoomButtonTouch}). Both reach the panel through the fast feedback path ({@link SelectionFeedback}), the
@@ -15,7 +16,7 @@ import android.graphics.drawable.Drawable;
 final class ZoomButton {
     final ToolButton button;
     private final PaintActivity app;
-    private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG), box = new Paint();
     private final Drawable locked, open;
     /** What the button shows: its percentage and its padlock. */
     private int percent = 100;
@@ -57,17 +58,19 @@ final class ZoomButton {
     void draw(Canvas canvas, float width, float height, float size, int color) {
         float own = text.getTextSize();
         if (size > 0) text.setTextSize(size);
-        text.setColor(color); locked.setTint(color); open.setTint(color);
-        try { drawAt(canvas, width, height); } finally { text.setTextSize(own); text.setColor(Theme.INK); locked.setTint(Theme.INK); open.setTint(Theme.INK); }
+        text.setColor(color); box.setColor(color); locked.setTint(Theme.PAPER); open.setTint(color);
+        try { drawAt(canvas, width, height); } finally { text.setTextSize(own); text.setColor(Theme.INK); }
     }
     private void drawAt(Canvas canvas, float width, float height) {
-        int lock = app.dp(DrawLayout.ZOOM_LOCK), gap = app.dp(DrawLayout.ZOOM_GAP);
+        int lock = app.dp(DrawLayout.ZOOM_LOCK), past = app.dp(DrawLayout.ZOOM_BOX), gap = app.dp(DrawLayout.ZOOM_GAP);
         String words = PinchPan.caption(percent);
-        float left = (width - (lock + gap + text.measureText(words))) / 2f, middle = height / 2f;
+        float left = (width - (lock + 2 * past + gap + text.measureText(words))) / 2f + past, middle = height / 2f;
         Drawable padlock = shownLocked ? locked : open;
+        // Closed: paper on a box of ink, so locked reads at a glance; the open one has the box's room, empty.
+        if (shownLocked) canvas.drawRect(Math.round(left - past), Math.round(middle - lock / 2f - past), Math.round(left + lock + past), Math.round(middle + lock / 2f + past), box);
         padlock.setBounds(Math.round(left), Math.round(middle - lock / 2f), Math.round(left + lock), Math.round(middle + lock / 2f));
         padlock.draw(canvas);
-        canvas.drawText(words, left + lock + gap, middle - (text.ascent() + text.descent()) / 2, text);
+        canvas.drawText(words, left + lock + past + gap, middle - (text.ascent() + text.descent()) / 2, text);
     }
     private void describe() { button.setContentDescription(PinchPan.describe(percent, shownLocked)); }
     /** The padlock beside the percentage, the two centred together in the button. */

@@ -39,9 +39,9 @@ public final class LiveSendChecks {
             check(page.getResponseCode() == 200 && page.getContentType().startsWith("text/html") && "no-store".equals(page.getHeaderField("Cache-Control"))
                     && "no-referrer".equals(page.getHeaderField("Referrer-Policy")) && page.getHeaderField("Content-Security-Policy").startsWith("default-src 'none'"), "the page: HTML, never cached, no referrer, no script");
             check(html.contains("<h1>Harbour Sketches</h1>") && html.contains("<h2>Page 2</h2>") && html.contains("<h2>Notebook</h2>") && html.contains(LiveSend.WHERE)
-                    && html.contains("PNG <span>Social, 600 × 800</span>") && html.contains("PNG <span>High Res, 1200 × 1600, sharp</span>") && !html.contains("<script"), "the page: the notebook's title, the page's files with the PNG's sizes, the notebook's PDF");
-            String[] made = new String[6];
-            byte[][] want = new byte[6][];
+                    && html.contains("PNG <span>Social, 600 × 800</span>") && html.contains("PNG <span>High Res, 1200 × 1600, sharp</span>") && html.contains("PNG <span>Super Res, 2400 × 3200, sharp</span>") && !html.contains("<script"), "the page: the notebook's title, the page's files with the PNG's sizes, the notebook's PDF");
+            String[] made = new String[7];
+            byte[][] want = new byte[7][];
             int n = 0;
             for (String choice : PageExport.CHOICES) for (ExportSize size : choice.equals(PageExport.PNG) ? ExportSize.values() : new ExportSize[]{ExportSize.PAGE}) {
                 DrawingBook.Snapshot s = book.snapshot();
@@ -52,8 +52,8 @@ public final class LiveSendChecks {
             ByteArrayOutputStream pdf = new ByteArrayOutputStream();
             NotebookExport.pdf(pdf, book, name, null, today);
             want[n] = pdf.toByteArray(); made[n] = NotebookPdf.base(NotebookPdf.title(name)) + ".pdf";
-            check(html.split("<a href=", -1).length == 7, "six files: PDF, three PNGs, Layers, the notebook's PDF");
-            for (int i = 0; i < 6; i++) {
+            check(html.split("<a href=", -1).length == 8, "seven files: PDF, four PNGs, Layers, the notebook's PDF");
+            for (int i = 0; i < 7; i++) {
                 HttpURLConnection c = open(get + "/" + i);
                 byte[] got = all(c);
                 check(c.getResponseCode() == 200 && Arrays.equals(got, want[i]) && c.getHeaderField("Content-Disposition").contains("filename=\"" + made[i] + "\"")
@@ -61,7 +61,7 @@ public final class LiveSendChecks {
             }
             String wrong = send.token.substring(0, 21) + (send.token.charAt(21) == 'A' ? 'B' : 'A');
             for (String p : new String[]{"/get/", "/get/" + wrong, "/get/" + wrong + "/0", "/get/" + send.token.substring(1), "/get/" + send.token + "x",
-                    "/get/" + send.token + "/6", "/get/" + send.token + "/-1", "/get/" + send.token + "/0x", "/get/" + send.token + "/", "/get/" + send.token + "/../0",
+                    "/get/" + send.token + "/7", "/get/" + send.token + "/-1", "/get/" + send.token + "/0x", "/get/" + send.token + "/", "/get/" + send.token + "/../0",
                     "/get/" + send.token + "/0/0", "/get/" + send.token + "/0000"})
                 check(LiveHostChecks.get(at + p).startsWith("404"), "nothing there: " + p);
             for (String p : new String[]{"/", "/live", "/books", "/listen", "/live.html"}) check(LiveHostChecks.get(at + p).startsWith("403"), "the host's other routes still need its key: " + p);

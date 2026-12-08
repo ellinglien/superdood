@@ -58,7 +58,7 @@ final class LiveSend {
         NotebookExport.Covers drawn = new NotebookExport.Covers(name, book.design, book.width, book.height, covers[0], covers[1], book.cover);
         List<Item> items = new ArrayList<>();
         for (String choice : PageExport.CHOICES) {
-            ExportSize[] sizes = choice.equals(PageExport.PNG) ? ExportSize.values() : new ExportSize[]{ExportSize.PAGE};
+            ExportSize[] sizes = choice.equals(PageExport.PNG) ? PageExport.sizes(choice) : new ExportSize[]{ExportSize.PAGE};
             for (ExportSize size : sizes) items.add(new Item(choice, choice.equals(PageExport.PNG) ? size.words(book.width, book.height) : "",
                     PageExport.name(title, place, choice), LiveHost.type("." + PageExport.extension(choice)),
                     out -> out.write(PageExport.bytes(title, place, choice, size, pages, book.options, book.pageTemplates, book.tracing, tiles.get(), LocalDate.now().toEpochDay()))));

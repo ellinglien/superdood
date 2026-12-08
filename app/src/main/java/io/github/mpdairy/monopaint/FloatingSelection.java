@@ -79,15 +79,7 @@ final class FloatingSelection {
         byte[] inside = new byte[w * h];
         float[] crossings = new float[count];
         for (int row = 0; row < h; row++) {
-            float y = top + row + .5f;
-            int found = 0;
-            for (int i = 0, j = count - 1; i < count; j = i++) {
-                float y0 = points[2*j+1], y1 = points[2*i+1];
-                if ((y0 <= y) == (y1 <= y)) continue;
-                float x0 = points[2*j], x1 = points[2*i];
-                crossings[found++] = x0 + (y - y0) / (y1 - y0) * (x1 - x0);
-            }
-            java.util.Arrays.sort(crossings, 0, found);
+            int found = crossings(points, count, top + row + .5f, crossings);
             int pair = 0;
             for (int col = 0; col < w; col++) {
                 float x = left + col + .5f;
@@ -97,6 +89,22 @@ final class FloatingSelection {
         }
         box[0] = left; box[1] = top; box[2] = w; box[3] = h;
         return inside;
+    }
+    /**
+     * Inkwash: where the closed loop through {@code count} points crosses the row at {@code y}, into {@code crossings},
+     * left to right; how many: a point at x on the row is inside past an odd number of them (sharp dry brushes cut and
+     * lay a piece's strokes by the same rule at a finer grid's points, {@link SharpView.Moved}).
+     */
+    static int crossings(float[] points, int count, float y, float[] crossings) {
+        int found = 0;
+        for (int i = 0, j = count - 1; i < count; j = i++) {
+            float y0 = points[2*j+1], y1 = points[2*i+1];
+            if ((y0 <= y) == (y1 <= y)) continue;
+            float x0 = points[2*j], x1 = points[2*i];
+            crossings[found++] = x0 + (y - y0) / (y1 - y0) * (x1 - x0);
+        }
+        java.util.Arrays.sort(crossings, 0, found);
+        return found;
     }
     /** The pixels some of {@code alphas} (null ones skipped) cover in a {@code w × h} block: {left, top, width, height}, or null for none. */
     static int[] found(byte[][] alphas, int w, int h) {

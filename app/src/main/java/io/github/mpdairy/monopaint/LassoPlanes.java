@@ -103,7 +103,7 @@ final class LassoPlanes {
         }
         FloatingSelection piece = FloatingSelection.piece(document, pieceWidth, pieceHeight, look, cover, box[0] + found[0], box[1] + found[1]);
         piece.planes = planes;
-        planes.logged = document.logLift(points, count);
+        planes.logged = document.logLift(points, count, new StrokeLog.Lifted(piece.cutX, piece.cutY, pieceWidth, pieceHeight, wash, ink));
         return piece;
     }
 

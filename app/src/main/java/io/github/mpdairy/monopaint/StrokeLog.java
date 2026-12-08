@@ -29,19 +29,29 @@ import java.util.List;
 final class StrokeLog {
     static final StrokeLog NONE = new StrokeLog(Collections.emptyList(), 0);
     /**
-     * The most samples a page keeps (eraser strokes and Lasso loops count too; about 600 KB in the file at most); past it
-     * the oldest entries are dropped, so a replay starts part-way.
+     * The most samples a page keeps (eraser strokes and Lasso loops count too; about 7 MB in the file at most, six to
+     * seven bytes a sample); past it the oldest entries are dropped, so a replay starts part-way and those strokes are
+     * no longer drawn sharp. 100,000 until 2026-12-05: the owner's detailed pages passed it (one needed some 400,000),
+     * and only 17 to 62% of their pen marks were still drawn sharp in High Res (the owner: "yes raise the limit").
+     * shortcut: the section is deflated with the page each time it is packed, about 0.2 s more on the Manta for each
+     * 100,000 samples the page holds (1.6 s at the most, 0.3 s at the old limit); if saving a detailed page drags, keep
+     * its older strokes' deflated bytes between saves (a Deflater's level can't change part-way: on Android 11 the stream
+     * read back "invalid block type").
      */
-    static final int MOST_SAMPLES = 100000;
-    /** The most bytes of the file's section: an older reader refuses a longer one, so {@link #encode} never writes past it. */
-    static final int MOST_BYTES = 1 << 20;
+    static final int MOST_SAMPLES = 1000000;
+    /**
+     * The most bytes of the file's section: {@link #encode} never writes past it. 1 MB until 2026-12-05; a reader from
+     * before skips a longer section, and one holding more samples than it keeps, and opens the page without its replay
+     * ({@code DocumentCodec}, {@link #decode}).
+     */
+    static final int MOST_BYTES = 8 << 20;
     /** The most drying ticks an entry keeps ({@link Entry#ticks}), and what it keeps for "settled to its end": a replay ticks until nothing settles. */
     static final int MOST_TICKS = 2000;
     /**
-     * The most bytes a picture's or a merged layer's pixels keep ({@link Pixels}), deflated: a quarter of the section, so
-     * the entries before it still fit; past it they are kept at half the size, a quarter, and so on, until they fit.
+     * The most bytes a picture's or a merged layer's pixels keep ({@link Pixels}), deflated: a quarter of the megabyte a
+     * section was before 2026-12-05 (a reader from before takes no more), so the entries before it still fit; past it they are kept at half the size, a quarter, and so on, until they fit.
      */
-    static final int MOST_PIXELS = MOST_BYTES / 4;
+    static final int MOST_PIXELS = 1 << 18;
     /** The longest pause inside a stroke that replay keeps, ms. */
     static final int MOST_PAUSE = 2000;
     /**
@@ -80,7 +90,7 @@ final class StrokeLog {
         final byte[] pressure, tiltX, tiltY;
         /** A {@link #PLACE}'s piece and pose, else null. */
         final Place place;
-        /** A {@link #SHAPE}'s {@link Shape}, a {@link #PICTURE}'s {@link Picture} or a {@link #MERGE}'s {@link Merge}, else null. */
+        /** A {@link #SHAPE}'s {@link Shape}, a {@link #PICTURE}'s {@link Picture}, a {@link #MERGE}'s {@link Merge} or a {@link #LIFT}'s {@link Lifted} (null: not kept), else null. */
         final Object made;
         /**
          * Whether it made the Undo step it is tied to. A stroke that changed nothing is logged too (it may have laid what
@@ -93,6 +103,8 @@ final class StrokeLog {
          */
         final int plane;
         final float zoom;
+        /** Its bytes in the file once written ({@link StrokeLog#encode(Entry, int)}; a placing's depend on where it is written, so never kept): a page of a million samples is saved without packing them all again. */
+        private byte[] packed;
         /** A sharp Stamp stroke's starting ink ({@link StampStamper#startLoad}: carried on from its holder's last stroke); 1 for every other entry. */
         final double ink;
         Entry(int kind, long serial, String code, String holder, int ticks, double px, double darkness, int kinds, int[] x, int[] y, int[] dt, byte[] pressure, byte[] tiltX, byte[] tiltY, Place place) {
@@ -109,7 +121,13 @@ final class StrokeLog {
             Pixels p = made instanceof Picture ? ((Picture) made).greys : made instanceof Merge ? ((Merge) made).above : null;
             return size() + (p == null ? 0 : p.packed.length / 6);
         }
-        Entry at(long s) { return new Entry(kind, s, code, holder, ticks, px, darkness, kinds, x, y, dt, pressure, tiltX, tiltY, place, made, stepped, plane, zoom, ink); }
+        /** The same entry tied to Undo step {@code s}; its bytes in the file are the same ({@link #packed}). */
+        Entry at(long s) {
+            if (s == serial) return this;
+            Entry e = new Entry(kind, s, code, holder, ticks, px, darkness, kinds, x, y, dt, pressure, tiltX, tiltY, place, made, stepped, plane, zoom, ink);
+            e.packed = packed;
+            return e;
+        }
         /** The same stroke kept sharp on plane {@code plane} ({@link ToneDocument#address}), drawn at {@code zoom}, a Stamp's starting with {@code ink}. */
         Entry sharp(int plane, float zoom, double ink) { return new Entry(kind, serial, code, holder, ticks, px, darkness, kinds, x, y, dt, pressure, tiltX, tiltY, place, made, stepped, plane, zoom, ink); }
         /** Whether it is a sharp dry brush's stroke ({@link #plane}). */
@@ -128,6 +146,10 @@ final class StrokeLog {
         Shape shape() { return (Shape) made; }
         Picture picture() { return (Picture) made; }
         Merge merge() { return (Merge) made; }
+        /** A lift's piece as lifted, or null (a lift from before they were kept). */
+        Lifted lifted() { return kind == LIFT ? (Lifted) made : null; }
+        /** The same lift, its piece as lifted {@code from}. */
+        Entry lifted(Lifted from) { return new Entry(kind, serial, code, holder, ticks, px, darkness, kinds, x, y, dt, pressure, tiltX, tiltY, place, from, stepped, plane, zoom, ink); }
         /** A brush stroke (the pen's, a finger's or the smudge tool's): drawn again with its brush. */
         boolean brushed() { return kind == PEN || kind == SMUDGE || kind == FINGER; }
         float px(int i) { return x[i] / 2f; }
@@ -153,9 +175,23 @@ final class StrokeLog {
             for (int i = 0; i < count; i++) r.add(points[2 * i], points[2 * i + 1], 0, Float.NaN, Float.NaN, -1);
             return r.done(serial);
         }
+        /** As above, its piece as lifted {@code from}. */
+        static Entry lift(long serial, float[] points, int count, Lifted from) { return lift(serial, points, count).lifted(from); }
     }
     static final byte NO_TILT = Byte.MIN_VALUE;
 
+    /**
+     * A Lasso's piece as lifted ({@link LassoPlanes#lift}): the page px it was trimmed to ({@code x, y, w × h}: what the
+     * loop held, {@link FloatingSelection#cutX}), which a placing's pose is measured from, and the layers it came off
+     * (the selected pair's {@code wash} and {@code ink}). Sharp dry brushes carry their strokes with a piece by it
+     * ({@link SharpView.Moved}; the owner, 2026-12-05, of moved and copied marks turning to pixels: "maybe that's the
+     * next thing"). Kept in the file's LIFT section ({@link #encodeLifts}); a lift from before has none, and its pieces
+     * stay pixels.
+     */
+    static final class Lifted {
+        final int x, y, w, h, wash, ink;
+        Lifted(int x, int y, int w, int h, int wash, int ink) { this.x = x; this.y = y; this.w = w; this.h = h; this.wash = wash; this.ink = ink; }
+    }
     /**
      * What the Lasso did with a lifted piece ({@link LassoPlanes#place}): the lift it came from, {@code back} entries
      * before (0: not kept, as one cut from a page left behind); with {@code drop}, laid where it lies ({@code centerX},
@@ -404,12 +440,16 @@ final class StrokeLog {
             return added(Entry.bare(PLACE, serial, new Place(entries.size() - i, drop, cut, piece.centerX, piece.centerY, piece.scale, piece.angle)).after(ticks, true), Long.MAX_VALUE);
         return this;
     }
-    /** What the file keeps at step {@code top}: the visible entries, numbered from the start of a new session. */
+    /**
+     * What the file keeps at step {@code top}, and a page whose Undo is dropped ({@link ToneDocument#dropHistory}): the
+     * visible entries, numbered from the start of a new session; this log itself when that is all it holds.
+     */
     StrokeLog saved(long top) {
         List<Entry> kept = new ArrayList<>();
         int n = 0;
-        for (Entry e : upTo(top).strokes()) { kept.add(e.at(0)); n += e.weight(); }
-        return kept.isEmpty() ? NONE : new StrokeLog(kept, n);
+        boolean same = true;
+        for (Entry e : upTo(top).strokes()) { Entry z = e.at(0); same &= z == e; kept.add(z); n += e.weight(); }
+        return kept.isEmpty() ? NONE : same && kept.size() == entries.size() ? this : new StrokeLog(kept, n);
     }
 
     // ---- File format: version byte, entry count, then per entry its kind and what that kind keeps ----
@@ -420,7 +460,7 @@ final class StrokeLog {
     // height, step, planes, then the deflated bytes. Version 1 (pen strokes only, px and darkness floats) still reads.
 
     /**
-     * The bytes: the newest entries that fit {@link #MOST_BYTES} (an older reader refuses a longer section); a placing
+     * The bytes: the newest entries that fit {@link #MOST_BYTES}; a placing
      * whose lift is not among them (dropped, or before a Clear page) is written with none, so it plays nothing.
      */
     byte[] encode() {
@@ -493,8 +533,57 @@ final class StrokeLog {
             return at[0] == bytes.length ? new StrokeLog(next, samples) : this;
         } catch (IOException | RuntimeException bad) { return this; }
     }
+    /**
+     * The lifts among the entries {@link #encode} writes whose piece is kept ({@link Lifted}), as the file's LIFT section
+     * keeps them: a version byte, how many, then each one's place among those written and its six numbers; null when none is.
+     */
+    byte[] encodeLifts() {
+        List<Entry> list = strokes();
+        boolean any = false;
+        for (Entry e : list) any |= e.lifted() != null;
+        if (!any) return null;
+        int from = written(list), n = 0;
+        ByteArrayOutputStream body = new ByteArrayOutputStream();
+        for (int k = from; k < list.size(); k++) {
+            Lifted l = list.get(k).lifted();
+            if (l == null) continue;
+            varint(body, k - from);
+            for (int v : new int[]{l.x, l.y, l.w, l.h, l.wash, l.ink}) varint(body, v);
+            n++;
+        }
+        if (n == 0) return null;
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        out.write(LIFTS_VERSION); varint(out, n);
+        byte[] b = body.toByteArray(); out.write(b, 0, b.length);
+        return out.toByteArray();
+    }
+    private static final int LIFTS_VERSION = 1;
+    /** This log, as read, with the lifts' pieces {@code bytes} ({@link #encodeLifts}) keep; as it is when they don't read (those pieces then stay pixels). */
+    StrokeLog withLifts(byte[] bytes) {
+        try {
+            int[] at = {0};
+            if (bytes.length < 2 || bytes[at[0]++] != LIFTS_VERSION) return this;
+            List<Entry> next = new ArrayList<>(entries);
+            int n = (int) read(bytes, at, next.size());
+            for (int i = 0; i < n; i++) {
+                int index = (int) read(bytes, at, next.size() - 1);
+                int[] v = new int[6];
+                for (int k = 0; k < 6; k++) v[k] = (int) read(bytes, at, k < 4 ? 1 << 16 : ToneDocument.MAX_LAYERS - 1);
+                Entry e = next.get(index);
+                if (e.kind != LIFT || v[2] < 1 || v[3] < 1) return this;
+                next.set(index, e.lifted(new Lifted(v[0], v[1], v[2], v[3], v[4], v[5])));
+            }
+            return at[0] == bytes.length ? new StrokeLog(next, samples) : this;
+        } catch (IOException | RuntimeException bad) { return this; }
+    }
     /** Entry {@code e}, the {@code index}th written. */
     private static byte[] encode(Entry e, int index) {
+        if (e.kind == PLACE) return pack(e, index);
+        byte[] packed = e.packed;
+        if (packed == null) e.packed = packed = pack(e, index);
+        return packed;
+    }
+    private static byte[] pack(Entry e, int index) {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         out.write(e.kind);
         varint(out, e.ticks);

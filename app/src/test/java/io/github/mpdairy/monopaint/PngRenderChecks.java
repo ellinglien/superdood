@@ -11,18 +11,19 @@ import java.util.Random;
  * Export Page's PNG sizes ({@link PageExport#bytes} at an {@link ExportSize}, {@link PngRender}): each of Export Page's
  * choices at Page is its copy as before; Social shrinks by area; High Res, written a strip at a time, reads back twice
  * the page, kept dry strokes' edges finer than the page's pixels doubled (lined paper too), a page of washes alone
- * exactly its pixels doubled, Vector Ink's lines drawn sharp. {@code bench}: a Manta page of handwriting, timed.
+ * laid smooth between its pixels, Vector Ink's lines drawn sharp. {@code bench}: a Manta page of handwriting, timed.
  */
 public final class PngRenderChecks {
     public static void main(String[] args) throws Exception {
         Assets.install(Assets.folder(Assets.FOLDER));
         if (args.length > 0 && args[0].equals("bench")) { bench(); return; }
-        choices(); shrink(); social(); sharp(); washes(); vector(); pdf(); pdfLines(); layers(); progress(); stack();
+        choices(); shrink(); social(); sharp(); washes(); superRes(); vector(); pdf(); pdfLines(); layers(); progress(); stack();
         java.io.File dir = java.nio.file.Files.createTempDirectory("sharppdf").toFile();
         try { pdfNotebook(dir); } finally { NotebookMigrationChecks.delete(dir); }
         System.out.println("PASS: Export Page's PNG sizes: PDF, PNG and Layers by their index as before, Page the notebook's copy; Social shrinks by area (a Manta page to 1080 × 1444); "
                 + "High Res written a strip at a time reads back at twice the page, kept pencil strokes' edges finer than the page's pixels doubled on plain and lined paper and nothing else changed, "
-                + "a page of washes alone exactly its pixels doubled, the Fridge's PNG in the panel's 16 greys, Vector Ink's lines sharp; "
+                + "a page of washes alone laid smooth between its pixels (a guide and a kept stroke keeping their edge), the Fridge's PNG in the panel's 16 greys, Vector Ink's lines sharp; "
+                + "Super Res reads back at four times the page and 1200 dpi, its pencil edges finer than High Res's, its mean grey High Res's, a wash smooth across its strips, a blank lined page its pixels four times, the PNG's alone; "
                 + "the PDFs (Export Page, Export Now, the notebook's) of a page with kept pencil strokes hold its High Res picture at the page's size, its words where they were, Vector Ink's lines "
                 + "still vectors in page pixels over it, their pixels left out; a page of washes alone as before, byte for byte; a record from before reads a sharp page once; "
                 + "Layers at Social and High Res read back as PSDs of that size and dpi, the same layers as at Page, each merged image that size's PNG, the layers laid Normal within a few greys of it, "
@@ -183,7 +184,7 @@ public final class PngRenderChecks {
             else check(edges > 0 ? !name.equals(PageExport.PAPER) && !name.equals(PageExport.TEMPLATE) && !name.equals(PageExport.MAGNETS) : doubled(high, page, l, d), name + " at High Res is its pixels doubled");
         }
         check(Arrays.equals(PageExport.sizeWords(PageExport.LAYERS, 1785, 2387), new String[]{"Social, 1080 × 1444", "Page, 1785 × 2387", "High Res, 3570 × 4774, sharp, large file"})
-                && Arrays.equals(PageExport.sizeWords(PageExport.PNG, 1785, 2387), new String[]{"Social, 1080 × 1444", "Page, 1785 × 2387", "High Res, 3570 × 4774, sharp"})
+                && Arrays.equals(PageExport.sizeWords(PageExport.PNG, 1785, 2387), new String[]{"Social, 1080 × 1444", "Page, 1785 × 2387", "High Res, 3570 × 4774, sharp", "Super Res, 7140 × 9548, sharp"})
                 && PageExport.sized(PageExport.PNG) && PageExport.sized(PageExport.LAYERS) && !PageExport.sized(PageExport.PDF), "the size menus' rows");
     }
 
@@ -243,11 +244,58 @@ public final class PngRenderChecks {
     }
 
     /** The page's Page PNG, each pixel laid 2 × 2. */
-    static int[] doubled(ToneDocument d, NotebookTemplate template) throws Exception {
-        int[] size = new int[2], page = read(copy(d, PageExport.PNG, ExportSize.PAGE, template), size), out = new int[page.length * 4];
-        int w = size[0] * 2;
-        for (int y = 0; y < size[1] * 2; y++) for (int x = 0; x < w; x++) out[y * w + x] = page[y / 2 * size[0] + x / 2];
+    static int[] doubled(ToneDocument d, NotebookTemplate template) throws Exception { return laid(d, template, 2); }
+    /** The page's Page PNG, each pixel laid {@code k × k}. */
+    static int[] laid(ToneDocument d, NotebookTemplate template, int k) throws Exception {
+        int[] size = new int[2], page = read(copy(d, PageExport.PNG, ExportSize.PAGE, template), size), out = new int[page.length * k * k];
+        int w = size[0] * k;
+        for (int y = 0; y < size[1] * k; y++) for (int x = 0; x < w; x++) out[y * w + x] = page[y / k * size[0] + x / k];
         return out;
+    }
+    /** Super Res (the owner, 2026-12-05: "bigger prints are most imp"): the PNG at four times the page, drawn as High Res is. */
+    static void superRes() throws Exception {
+        // 200 rows: four of Super Res's strips (64 page rows each: the points High Res's hold).
+        ToneDocument d = SharpChecks.page(BrushTexture.COLD_PRESS);
+        check(SharpView.strip(2) == SharpView.STRIP && SharpView.strip(4) * 16 == SharpView.STRIP * 4 && d.height > SharpView.strip(4), "a Super Res strip holds the points High Res's does");
+        byte[] png = copy(d, PageExport.PNG, ExportSize.SUPER, NotebookTemplate.BLANK);
+        int[] size = new int[2], out = read(png, size), high = high(d, NotebookTemplate.BLANK);
+        check(size[0] == d.width * 4 && size[1] == d.height * 4 && NotebookExport.read(png).dpi == 4 * NotebookExport.DPI, "Super Res is four times the page at 1200 dpi: " + size[0] + " × " + size[1]);
+        int w = size[0], finer = 0;
+        long sum = 0, was = 0;
+        for (int y = 0; y < d.height * 2; y++) for (int x = 0; x < d.width * 2; x++) {
+            int i = 2 * y * w + 2 * x, a = out[i];
+            if (out[i + 1] != a || out[i + w] != a || out[i + w + 1] != a) finer++;
+            sum += a + out[i + 1] + out[i + w] + out[i + w + 1]; was += 4 * high[y * d.width * 2 + x];
+        }
+        check(finer > 2000, "at 4 × the pencil's edges are finer than High Res's doubled: " + finer + " of its points");
+        check(Math.abs(sum - was) < out.length, "Super Res keeps High Res's mean grey: " + (double) sum / out.length + ", " + (double) was / out.length);
+        // Washes alone: each point between the page pixels around it, across the strips' seam too.
+        ToneDocument wash = InkWashLayers.blank(300, 200);
+        wash.surface = BrushTexture.COLD_PRESS;
+        WatercolorSession s = new WatercolorSession();
+        Random r = new Random(4);
+        for (int i = 0; i < 4; i++) VectorInkChecks.draw(wash, s, VectorInkChecks.preset("Soft wash"), 24, .6, wobble(r));
+        out = read(copy(wash, PageExport.PNG, ExportSize.SUPER, NotebookTemplate.BLANK), size);
+        int[] plain = laid(wash, NotebookTemplate.BLANK, 4);
+        int smoothed = 0;
+        sum = 0; was = 0;
+        for (int i = 0; i < out.length; i++) {
+            int x = i % w / 4, y = i / w / 4, lo = 255, hi = 0;
+            for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+                int v = plain[4 * Math.max(0, Math.min(wash.height - 1, y + dy)) * w + 4 * Math.max(0, Math.min(wash.width - 1, x + dx))];
+                lo = Math.min(lo, v); hi = Math.max(hi, v);
+            }
+            check(out[i] >= lo && out[i] <= hi, "a smooth point at 4 × lies between the page pixels around it: " + out[i] + " of " + lo + " to " + hi + " at row " + i / w);
+            if (out[i] != plain[i]) smoothed++;
+            sum += out[i]; was += plain[i];
+        }
+        check(smoothed > 4000 && Math.abs(sum - was) < out.length, "a page of washes alone is laid smooth at 4 ×, its mean grey kept: " + smoothed + " points, " + (double) sum / out.length + ", " + (double) was / out.length);
+        check(Arrays.equals(read(copy(InkWashLayers.blank(300, 200), PageExport.PNG, ExportSize.SUPER, NotebookTemplate.LINED), size), laid(InkWashLayers.blank(300, 200), NotebookTemplate.LINED, 4)), "a blank lined page at Super Res is exactly its pixels four times");
+        // The PNG's alone: Layers stops at High Res.
+        check(!Arrays.asList(PageExport.sizes(PageExport.LAYERS)).contains(ExportSize.SUPER) && Arrays.asList(PageExport.sizes(PageExport.PNG)).contains(ExportSize.SUPER), "Super Res is the PNG's alone");
+        boolean refused = false;
+        try { copy(d, PageExport.LAYERS, ExportSize.SUPER, NotebookTemplate.BLANK); } catch (java.io.IOException e) { refused = true; }
+        check(refused, "Layers at Super Res is refused");
     }
     static int[] high(ToneDocument d, NotebookTemplate template) throws Exception {
         int[] size = new int[2], out = read(copy(d, PageExport.PNG, ExportSize.HIGH, template), size);
@@ -282,6 +330,30 @@ public final class PngRenderChecks {
             }
             check(edges > 1000, "at 2 × the pencil's edges are finer than its pixels doubled on " + template.label + ": " + edges + " page pixels");
             check(changed > 0 && far == 0, "only kept strokes are drawn again on " + template.label + ": " + far + " of " + changed + " changed points outside them");
+            // No sharp stroke lends the paper beside it anything: a pixel of bare paper with only paper and pixels drawn finer around it stays paper at every point.
+            int w = d.width * 2, k = ExportSize.HIGH_SCALE, lent = 0, beside = 0, paper = DotPattern.exportGray(d.paperTone());
+            boolean[] laid = new boolean[d.width * d.height];
+            // The page as the copy reads it (its file's), its strokes drawn again as High Res draws them.
+            PageStacks stacks = TracingPaper.stacks(null, 1);
+            ToneDocument read = PngRender.strokes(NotebookExport.flatten(NotebookExport.layers(Arrays.asList(PackedPage.of(DrawingBook.encode(d))), stacks, 0, null, template), NotebookExport.hidden(stacks, 0, null), NotebookOptions.DEFAULT.ink));
+            List<SharpView.Kept> again = SharpView.kept(read, new java.util.IdentityHashMap<>());
+            for (int ty = 0; ty * SharpView.STRIP < d.height; ty++) {
+                short[] fine = SharpView.strip(read, again, k, ty, 0, new java.util.HashMap<>());
+                for (int r = 0; fine != null && r < Math.min(SharpView.STRIP, d.height - ty * SharpView.STRIP); r++) for (int x = 0; x < d.width; x++)
+                    laid[(ty * SharpView.STRIP + r) * d.width + x] = fine[d.width * k * SharpView.STRIP * k + r * d.width + x] >= 0;
+            }
+            for (int y = 1; y < d.height - 1; y++) for (int x = 1; x < d.width - 1; x++) {
+                int i = 2 * y * w + 2 * x;
+                boolean bare = plain[i] == paper && !laid[y * d.width + x], sharp = false;
+                for (int dy = -1; dy <= 1 && bare; dy++) for (int dx = -1; dx <= 1; dx++) {
+                    boolean fine = laid[(y + dy) * d.width + x + dx];
+                    bare &= fine || plain[2 * (y + dy) * w + 2 * (x + dx)] == paper; sharp |= fine;
+                }
+                if (!bare || !sharp) continue;
+                beside++;
+                if (out[i] != paper || out[i + 1] != paper || out[i + w] != paper || out[i + w + 1] != paper) lent++;
+            }
+            if (template == NotebookTemplate.BLANK) check(beside > 1000 && lent == 0, "a sharp stroke lends the paper beside it nothing: " + lent + " of " + beside + " pixels of bare paper");
         }
     }
 
@@ -292,7 +364,31 @@ public final class PngRenderChecks {
         Random r = new Random(4);
         for (int i = 0; i < 4; i++) VectorInkChecks.draw(d, s, VectorInkChecks.preset("Soft wash"), 24, .6, wobble(r));
         VectorInkChecks.draw(d, s, VectorInkChecks.preset("Blend"), 20, 1, wobble(r));
-        check(Arrays.equals(high(d, NotebookTemplate.LINED), doubled(d, NotebookTemplate.LINED)), "a page of washes alone is exactly its pixels doubled");
+        // Washes alone: laid smooth, each point between the page pixels around it, a flat place and the guides as they were.
+        int[] out = high(d, NotebookTemplate.LINED), plain = doubled(d, NotebookTemplate.LINED), bare = doubled(InkWashLayers.blank(300, 200), NotebookTemplate.LINED);
+        int w = d.width * 2, smoothed = 0;
+        long sum = 0, was = 0;
+        for (int i = 0; i < out.length; i++) {
+            int x = i % w / 2, y = i / w / 2, lo = 255, hi = 0;
+            for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+                int at = 2 * Math.max(0, Math.min(d.height - 1, y + dy)) * w + 2 * Math.max(0, Math.min(d.width - 1, x + dx)), v = plain[at];
+                // A guide's pixel takes from the guide's alone, the paper's from the paper's.
+                if (bare[at] != 255 == (bare[i] != 255)) { lo = Math.min(lo, v); hi = Math.max(hi, v); }
+            }
+            check(out[i] >= lo && out[i] <= hi, "a smooth point lies between the page pixels of its kind around it: " + out[i] + " of " + lo + " to " + hi);
+            if (out[i] != plain[i]) smoothed++;
+            sum += out[i]; was += plain[i];
+        }
+        check(smoothed > 1000 && finer(out, d) > 1000, "a page of washes alone is laid smooth at 2 ×: " + smoothed + " points");
+        check(Math.abs(sum - was) < out.length, "smooth keeps the page's mean grey: " + (double) sum / out.length + ", " + (double) was / out.length);
+        check(Arrays.equals(high(InkWashLayers.blank(300, 200), NotebookTemplate.LINED), bare), "a blank lined page is exactly its pixels doubled");
+        // Between: a point three parts its own pixel to one of the next; of another kind, nothing.
+        int[] src = {0, 160, 0, 160, 0, 160}, got = new int[8];
+        int by = PngRender.BETWEEN;
+        PngRender.between(src, null, 2, 1, 2, got);
+        check(Arrays.equals(got, new int[]{0, 40 * by, 120 * by, 160 * by, 0, 40 * by, 120 * by, 160 * by}), "between two pixels: " + Arrays.toString(got));
+        PngRender.between(src, new byte[]{0, 1, 0, 1, 0, 1}, 2, 1, 2, got);
+        check(Arrays.equals(got, new int[]{0, 0, 160 * by, 160 * by, 0, 0, 160 * by, 160 * by}), "a pixel of another kind lends nothing: " + Arrays.toString(got));
         // The Fridge's: the panel's 16 greys, at Page and Social alike, where the PNG has a wash's many.
         java.util.Set<Integer> sixteen = new java.util.HashSet<>();
         for (int tone : GrayPalette.VALUES) sixteen.add(DotPattern.exportGray(tone));

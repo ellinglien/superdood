@@ -49,12 +49,19 @@ final class CanvasViewport {
     /** A view wider than tall showing an upright page: fitted to the width, not whole. */
     static boolean fillsWidth(float width, float height, float pageWidth, float pageHeight) { return width>height && pageHeight>pageWidth; }
     /**
-     * A pinch never goes below 100% (the fitted view of a page bigger than the screen may: it shows the whole page).
-     * Sideways, the width filled, it goes on down to the whole page (the owner, 2026-11-10: "one exception to the no zoom
-     * lower than 100 rule.. when it's horizontal, we should allow the user to zoom down to fit the full page"; till then
-     * it stopped at the width), as a desktop's browser ({@link #wide}); Zen Mode never shows room ({@link #cover}).
+     * How far a pinch out goes past the fitted page, of its size there: a step back, to look at the page whole (the
+     * owner, 2026-12-07, after Procreate: "i often liked zooming out more than the page size, to take a step back and look
+     * at the gestalt of the page.. can we add a feature to allow zooming out a little bit?"). About what sideways shows
+     * of an upright page.
      */
-    float minZoom() { return across() ? Math.min(1,height*pageWidth/(width*pageHeight)) : filled || whole || tall ? 1 : 1/fitScale; }
+    static final float STEP_BACK = .6f;
+    /**
+     * A pinch out stops a step back from the fitted page ({@link #STEP_BACK}; till 2026-12-07 at 100%, the owner's rule
+     * of 2026-10-29), the page centred in the room. Sideways, the width filled, it goes down to the whole page (the owner,
+     * 2026-11-10: "when it's horizontal, we should allow the user to zoom down to fit the full page"), as a desktop's
+     * browser ({@link #wide}); Zen Mode never shows room ({@link #cover}), and the browser's whole page stays the least.
+     */
+    float minZoom() { return across() ? Math.min(1,height*pageWidth/(width*pageHeight)) : filled || whole ? 1 : STEP_BACK; }
     /** The width filled, the whole page a pinch out away: sideways on the tablet, a desktop's browser. */
     private boolean across() { return filled && !cover; }
     int percent() { return Math.round(scale()*100); }
@@ -82,8 +89,8 @@ final class CanvasViewport {
         float ratio=next/zoom;
         x=newX-(oldX-x)*ratio; y=newY-(oldY-y)*ratio; zoom=next;
         clamp();
-        // Zoomed out past the width filled: the page centred whichever way it is smaller than the view.
-        if(across()) {
+        // Zoomed out past the width filled, or a step back from the fit: the page centred whichever way it is smaller than the view.
+        if(across()||zoom<1) {
             float w=pageWidth*scale(), h=pageHeight*scale();
             if(w<width)x=Math.round((width-w)/2);
             if(h<height)y=Math.round((height-h)/2);

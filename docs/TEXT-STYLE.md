@@ -134,10 +134,12 @@ codes' and never change. A new wording is a display label: `PartChoice.label`, `
   **Later**; the page bar's hold no longer lifts a page, it opens Page Settings at once). **Notebook's** is what a page takes from its notebook, said with what that
   is: "Notebook's (Lined)", "Notebook's (Off)", "Notebook's (5 min)". A rule's other chips **Off** and **On**. Timed
   Pages On has a slider under it, the page's time in words beside it ("30 s" to "60 min", as Timed Pages' screen says
-  them: "12 min", "90 s"), said "Timed Pages: 12 min". At the foot two plain-words buttons, **Export Page** and
+  them: "12 min", "90 s"), said "Timed Pages: 12 min". At the foot three plain-words buttons, **Export Page**,
+  **Duplicate** (2026-12-06, the owner: "yes i want it back": the page copied right after it, a page of its own) and
   **Delete** (Clear page is the eraser's hold's, the cover picture Settings' Cover Picture, Replay Page the menu's).
   Export Page (2026-10-28; the drawing screen's Menu too, for the page shown, 2026-11-02) opens the usual menu: **PDF**, **PNG** (2026-11-05: its sizes beside it, each with the page's numbers, **Social,
-  1080 × 1444**, **Page, 1785 × 2387**, **High Res, 3570 × 4774, sharp**), **Layers** (2026-11-05: the same sizes beside it, its High Res
+  1080 × 1444**, **Page, 1785 × 2387**, **High Res, 3570 × 4774, sharp**, and since 2026-12-05 **Super Res, 7140 × 9548, sharp**, the owner's
+  name for it: "like, super res?"; the PNG's only), **Layers** (2026-11-05: the same sizes beside it, its High Res
   **High Res, 3570 × 4774, sharp, large file**, the owner: "just warn the user that the file will be large"; the browser's and a guest's too; a Photoshop file, its layers **Paper**,
   **Template**, **Old Paint**, **Dry Media**, **Washes**, **Pen**, **Paint**, **Magnets**, "Layer 2 Pen" on a page of
   several layers); done, the note says the file and where, as Export Now's: "p5.psd in EXPORT/Superdood" (the file
@@ -270,7 +272,7 @@ codes' and never change. A new wording is a display label: `PartChoice.label`, `
   while on: the column on the right), **System Settings** (2026-11-04, the owner's name for it; Iconoir settings) last: a popup where the menu was
   (2026-11-06; its own page with a bar ‹ **Back** until then), the title **System Settings** (no job line, "For every notebook." gone, 2026-11-06); its rows **Automatic Refresh** (**On**, **Off**; under it "After
   page turns, zoom and erasing"), **Finger Action** (above, 2026-11-06), **Two-Finger Tap** and **Three-Finger Tap** (**Undo**, **Redo**, **Refresh**,
-  **Nothing**), **Edge Strip Hold** (**Trash**, **Lasso**, **Nothing**), **Zen Fan** (2026-11-10; **Closes**, **Stays Open**; under it "When the pen draws on the page"), **Read Handwriting** (2026-11-09; **On**, **Off**; under it "For Search on the shelf"; asks first, in sentences, with **Turn On** and **Not Now**; a failed download says "Download failed" and shows Off), **Fridge Name** (2026-11-13, once this tablet has taken part; above). The shelf's Search (2026-11-09, beside the Tools page library's, the same words and the same field): **Search**, × **Close search**, no finds "Nothing found", "3 pages unread" (or "1 page unread") under the finds while some are still to read, results paged with the screen-reader words **Newer results** and **Older results**. Refresh is the column's word for a flash; the
+  **Nothing**), **Edge Strip Hold** (**Trash**, **Lasso**, **Nothing**), **Hold to Snap** (2026-12-05; **On**, **Off**; under it "A held stroke becomes a clean shape"), **Zen Fan** (2026-11-10; **Closes**, **Stays Open**; under it "When the pen draws on the page"), **Read Handwriting** (2026-11-09; **On**, **Off**; under it "For Search on the shelf"; asks first, in sentences, with **Turn On** and **Not Now**; a failed download says "Download failed" and shows Off), **Fridge Name** (2026-11-13, once this tablet has taken part; above). The shelf's Search (2026-11-09, beside the Tools page library's, the same words and the same field): **Search**, × **Close search**, no finds "Nothing found", "3 pages unread" (or "1 page unread") under the finds while some are still to read, results paged with the screen-reader words **Newer results** and **Older results**. Refresh is the column's word for a flash; the
   owner's "flashes" stays out of the app's words. **Export Now** (the one way the PDF and PNGs are made) and **Delete Notebook**
   are Notebook Settings' foot, Rename its name's button. **Show Kinds** (2026-10-28, the column's eye until 2026-11-06,
   the menu's row since, its popup beside the column; the page drawn on's: **Pen**, **Paint**, **Dry Media** side by side, each eye

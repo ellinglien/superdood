@@ -7,8 +7,8 @@ import java.util.*;
 /**
  * Layers as stacks of clear pages (docs/archive/superpowers/specs/2026-10-20-tracing-paper-design.md, "Stage 3c: layers are
  * stacked pages"; {@link PageStacks}, {@link TracingPaper#LINKED}, {@code BookOptions}' STAK, the recovery's TSRK,
- * {@link LayerEdits}): the stacks the links make; a new layer above or below, drawn on, four at most; Duplicate stacked
- * on its original; Delete and Merge Down each one Undo step, back exactly; a move takes a stack whole; the guides the
+ * {@link LayerEdits}): the stacks the links make; a new layer above or below, drawn on, four at most; Duplicate a page of its
+ * own after its original; Delete and Merge Down each one Undo step, back exactly; a move takes a stack whole; the guides the
  * bottom page's; what shows through the layer drawn on (its stack's other layers Solid, Hidden left out, other stacks at
  * the Paper's strength); STAK only when a page is stacked, round-tripped through the file and the recovery, a bad one
  * ignored, a reader without it (an older build) seeing every layer a page; the shelf, the copies (a PNG a stack, its
@@ -37,11 +37,100 @@ public final class PageStacksChecks {
         neighbours();
         decodes();
         edges();
+        turned();
+        duplicate();
         System.out.println("PASS: layers above the one drawn on cover it (a second plane over the page's layers, white paint too), layers below and other stacks under it, a lower layer's white never covering an upper one, the eraser's preview and Real Mirror shown the same way (GhostPlane.over); a turn lands on the layer of a stack drawn on last, else its top; a neighbouring stack shows flattened at Page Transparency's strength (an untouched one exactly Page Before's, its own layers' steps inside it); at most six pages decoded a turn, the stack drawn on's first");
-        System.out.println("PASS: layers are stacked pages: a run of pages linked to the one below is a stack, four at most, the first never linked; a new layer above or below the one drawn on, drawn on, refused at four and on a cover; Duplicate stacked on its original; Delete and Merge Down each one Undo step that puts the page, its link, its picture and the layer under it back exactly, ready only while nothing changed since; a move takes a stack whole, either way; every layer shows the bottom page's guides, which go to the next layer when the bottom goes; the layer drawn on sees its stack's other layers Solid (their own step, Hidden left out) and other stacks at the Paper's strength times theirs; STAK only when a page is stacked (an unstacked notebook byte for byte as before), round-tripped through the file and the recovery, a bad record ignored, a reader without it seeing each layer a page; the shelf, the copies (a PNG and a PDF page a stack, its layers flattened under the bottom's guides, a Hidden layer left out) and the count say a stack is one page; the page bar's + puts a page after the whole stack drawn on, never inside it, and opening keeps a blank last page with layers; a layer below the bottom keeps the stack's own guides, the bottom deleted passes its guides, ghost pin and cover picture to the layer on it and Undo puts them back; Undo of a layer delete in a full notebook puts it back; one page has no layer to delete or merge");
+        System.out.println("PASS: layers are stacked pages: a run of pages linked to the one below is a stack, four at most, the first never linked; a new layer above or below the one drawn on, drawn on, refused at four and on a cover; Duplicate copies a page, every layer, right after it as a page of its own, its Replay log, kept strokes and the Lasso's lift with it through the file, without its star, a timed page's copy with a clock of its own; Delete and Merge Down each one Undo step that puts the page, its link, its picture and the layer under it back exactly, ready only while nothing changed since; a move takes a stack whole, either way; every layer shows the bottom page's guides, which go to the next layer when the bottom goes; the layer drawn on sees its stack's other layers Solid (their own step, Hidden left out) and other stacks at the Paper's strength times theirs; STAK only when a page is stacked (an unstacked notebook byte for byte as before), round-tripped through the file and the recovery, a bad record ignored, a reader without it seeing each layer a page; the shelf, the copies (a PNG and a PDF page a stack, its layers flattened under the bottom's guides, a Hidden layer left out) and the count say a stack is one page; the page bar's + puts a page after the whole stack drawn on, never inside it, and opening keeps a blank last page with layers; a layer below the bottom keeps the stack's own guides, the bottom deleted passes its guides, ghost pin and cover picture to the layer on it and Undo puts them back; Undo of a layer delete in a full notebook puts it back; one page has no layer to delete or merge");
     }
 
     static void check(boolean ok, String what) { if (!ok) throw new AssertionError(what); }
+
+    /**
+     * A page turned away from before a save has packed it (within the recovery save's few seconds of its last stroke; a
+     * layer switched to, a page added or duplicated the same) keeps its Replay log: its Undo goes ({@link
+     * ToneDocument#dropHistory}), its strokes stay, as a file's. Until 2026-12-06 they went with the Undo: hidden on the
+     * page still open until its next stroke, and lost from the bytes packed meanwhile, every stroke of the sitting.
+     */
+    static void turned() throws Exception {
+        Assets.install(Assets.folder(Assets.FOLDER));
+        DrawingBook book = new DrawingBook(InkWashLayers.blank(300, 200));
+        book.addPage(); book.select(0);
+        WatercolorSession s = new WatercolorSession();
+        java.util.Random r = new java.util.Random(1);
+        for (int k = 0; k < 5; k++) SharpChecks.draw(book.current(), s, SharpChecks.preset("HB pencil"), 5, 1, SharpChecks.hand(r, 40, 60 + 10 * k, 60, 10, false), 1);
+        ToneDocument page = book.current();
+        check(page.replay().size() == 5 && page.canUndo(), "five strokes drawn");
+        book.select(1);
+        DrawingBook read = BookCodec.read(new ByteArrayInputStream(NotebookOptionsChecks.bytes(book)));
+        read.select(0);
+        int sharp = 0;
+        for (StrokeLog.Entry e : read.current().replay()) if (e.sharp()) sharp++;
+        check(read.current().replay().size() == 5 && sharp == 5, "turned away from at once, the page's file keeps its strokes: " + read.current().replay().size() + ", " + sharp + " sharp");
+        book.select(0);
+        check(book.current() == page && page.replay().size() == 5 && !page.canUndo(), "turned back to, still open: its strokes, no Undo: " + page.replay().size());
+        java.util.List<StrokeLog.Entry> kept = page.replay();
+        book.select(1); book.select(0);
+        check(page.replay().get(0) == kept.get(0), "a turn with nothing drawn leaves its entries as they are");
+        // A stroke more and its Undo: the five stay.
+        SharpChecks.draw(page, s, SharpChecks.preset("HB pencil"), 5, 1, SharpChecks.hand(r, 40, 150, 120, 10, false), 1);
+        check(page.replay().size() == 6, "a stroke more");
+        page.undo();
+        check(page.replay().size() == 5, "its Undo takes it alone");
+    }
+    /**
+     * Duplicate (Page Settings' foot, 2026-12-06; the owner: "yes i want it back sae behavior, preserve strokes and stuff
+     * as well"): a page of two layers, its bottom one drawn with kept strokes and a piece the Lasso moved, copied right
+     * after it as a page of its own ({@link DrawingBook#duplicateStack}).
+     */
+    static void duplicate() throws Exception {
+        Assets.install(Assets.folder(Assets.FOLDER));
+        ToneDocument drawn = SharpChecks.page(BrushTexture.COLD_PRESS);
+        FloatingSelection piece = LassoPlanes.lift(drawn, new float[]{70, 35, 205, 48, 214, 150, 84, 163}, 4);
+        SharpChecks.drag(piece, 61, 23);
+        check(piece.place(drawn), "the piece moves");
+        int entries = drawn.replay().size(), sharp = 0;
+        for (StrokeLog.Entry e : drawn.replay()) if (e.sharp()) sharp++;
+        DrawingBook book = new DrawingBook(drawn);
+        book.addLayer(true); mark(book.current(), 5, 5);
+        book.addPage(); mark(book.current(), 7, 7);
+        book.setFave(0, 3);
+        book.select(0);
+        book.duplicateStack(0);
+        PageStacks st = book.stacks();
+        check(book.count() == 5 && st.count() == 3 && st.size(0) == 2 && st.size(1) == 2 && st.size(2) == 1, "the copy is a page of its own, both layers, right after its original: " + book.count() + " pages, " + st.count() + " stacks");
+        check(book.index() == 2, "turned to the copy, on the layer its original was drawn on: " + book.index());
+        ToneDocument copy = book.current();
+        int kept = 0, lifts = 0;
+        for (StrokeLog.Entry e : copy.replay()) { if (e.sharp()) kept++; if (e.lifted() != null) lifts++; }
+        check(copy.replay().size() == entries && kept == sharp && sharp == 13 && lifts == 1, "the copy keeps its Replay log, its kept strokes and the Lasso's lift: " + copy.replay().size() + " entries, " + kept + " sharp, " + lifts + " lift");
+        for (int i = 0; i < entries; i++) check(copy.replay().get(i).plane == drawn.replay().get(i).plane && copy.replay().get(i).kind == drawn.replay().get(i).kind, "entry " + i + " as its original's");
+        for (int y = 0; y < drawn.height; y++) for (int x = 0; x < drawn.width; x++) check(copy.compositeTone(x, y) == drawn.compositeTone(x, y), "the copy's pixels are its original's at " + x + ", " + y);
+        check(!copy.canUndo() && book.fave(0) == 3 && book.fave(2) == 0 && book.unsaved(), "the copy has no Undo and no star, and needs saving");
+        mark(copy, 9, 9);
+        book.select(3);
+        check(book.current().tone(5, 5) == 0, "the copy's top layer holds its original's mark");
+        book.select(0);
+        check(book.current().compositeTone(9, 9) == drawn.compositeTone(9, 9) && book.current().replay().size() == entries, "a mark on the copy stays on the copy");
+        book.select(4);
+        check(book.current().tone(7, 7) == 0, "the page after moves on");
+        // Through the file: the copy's log, kept strokes and lift read back.
+        DrawingBook read = BookCodec.read(new ByteArrayInputStream(NotebookOptionsChecks.bytes(book)));
+        read.select(2);
+        kept = 0; lifts = 0;
+        for (StrokeLog.Entry e : read.current().replay()) { if (e.sharp()) kept++; if (e.lifted() != null) lifts++; }
+        check(read.stacks().count() == 3 && kept == sharp && lifts == 1 && read.fave(2) == 0 && read.fave(0) == 3, "read back from the file: " + kept + " sharp, " + lifts + " lift");
+        // A timed page's copy starts its own clock, unlocked; a cover isn't copied; a full notebook says so.
+        book.select(4);
+        book.current().setClock(PageClock.NONE.start().lock(60_000));
+        book.duplicateStack(2);
+        check(book.index() == 5 && !book.current().clock().kept() && !book.current().locked() && book.current().tone(7, 7) == 0, "a timed page's copy has a clock of its own");
+        book.select(4);
+        check(book.current().clock().kept(), "and its original keeps its own");
+        try { book.duplicateStack(DrawingBook.FRONT); throw new AssertionError("A cover is copied"); } catch (IOException expected) { }
+        DrawingBook full = new DrawingBook(InkWashLayers.blank(W, H));
+        for (int i = 1; i < DrawingBook.MAX_PAGES; i++) full.addPage();
+        try { full.duplicateStack(0); throw new AssertionError("A full notebook takes a copy"); } catch (IOException expected) { check(full.count() == DrawingBook.MAX_PAGES, "a full notebook stays as it is"); }
+    }
 
     /** A page with a black mark at ({@code x}, {@code y}). */
     static void mark(ToneDocument page, int x, int y) { page.begin(); page.setTone(x, y, 0); page.finish(); }
@@ -107,7 +196,7 @@ public final class PageStacksChecks {
         check(!book.addLayer(true), "None on a cover");
         DrawingBook copy = book(2);
         copy.duplicatePage();
-        check(copy.index() == 1 && copy.linked(1) && copy.stacks().count() == 2 && holds(copy, 1).equals(holds(copy, 0)), "Duplicate: a copy stacked on its original, drawn on");
+        check(copy.index() == 1 && !copy.linked(1) && copy.stacks().count() == 3 && holds(copy, 1).equals(holds(copy, 0)), "Duplicate: a copy right after its original, a page of its own, drawn on");
     }
 
     // ---- Delete and Merge Down, each one Undo step ----

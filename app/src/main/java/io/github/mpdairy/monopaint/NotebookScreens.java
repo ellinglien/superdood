@@ -1495,17 +1495,19 @@ final class NotebookScreens {
         LabUi.line(list, 0, dp(LibraryCard.Layout.ROW_GAP));
         // The foot (the owner, 2026-10-23: "remove some of the other stuff on the bottom"; moving and the layers are rows
         // above it since the refocus, 2026-10-24, Clear page the eraser's hold): Export Page, whose menu offers the page's
-        // copies (2026-10-28, PageExport), then Delete, as the notebook's settings end with Export Now and Delete Notebook.
+        // copies (2026-10-28, PageExport), Duplicate (2026-12-06, the owner: "yes i want it back"), then Delete, as the
+        // notebook's settings end with Export Now and Delete Notebook.
         LinearLayout actions = LabUi.row(app);
         actions.setGravity(Gravity.CENTER_VERTICAL);
-        LabButton export = new LabButton(app, 0, LibraryCard.EXPORT_PAGE, false), delete = new LabButton(app, 0, LibraryCard.DELETE, false);
+        LabButton export = new LabButton(app, 0, LibraryCard.EXPORT_PAGE, false), duplicate = new LabButton(app, 0, LibraryCard.DUPLICATE, false), delete = new LabButton(app, 0, LibraryCard.DELETE, false);
         delete.setEnabled(stacks.count() > 1);
+        duplicate.setOnClickListener(v -> { if (!app.busy() && selector == null && place < count(book)) { closePageSettings(); app.duplicateStack(place); } });
         delete.setOnClickListener(v -> { if (!app.busy() && selector == null && place < count(book)) { closePageSettings(); app.deleteStack(place); } });
         export.setOnClickListener(v -> {
             if (app.busy() || selector != null || place >= count(book)) return;
             app.exportMenu(export, place);
         });
-        for (LabButton b : new LabButton[]{export, delete}) {
+        for (LabButton b : new LabButton[]{export, duplicate, delete}) {
             b.setMinHeight(0); b.setMinimumHeight(0);
             LinearLayout.LayoutParams at = new LinearLayout.LayoutParams(-2, dp(LibraryCard.actionHeight(l.rowHeight)));
             at.setMarginEnd(dp(LibraryCard.Layout.GAP));

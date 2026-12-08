@@ -479,25 +479,44 @@ final class DrawingBook {
         pages.add(page);canvasChoices.add(0);pictures.add(picture);steps.add(0);templates.add(newTemplate(templates.size()));surfaces.add(0);faves.add(0);
         return true;
     }
-    /** Inserts a copy of the current page right after it, stacked on it (a layer), without its undo history, and selects the copy. */
+    /** Inserts a copy of the current page (every layer of it) right after it, without its undo history, and selects the copy ({@link #duplicateStack}). */
     void duplicatePage() throws IOException {
         if(isCover(index))throw new IOException(COVER);
-        if(count()>=MAX_PAGES)throw new IOException(FULL_PAGES);
+        duplicateStack(stacks().of(index));
+    }
+    /**
+     * Inkwash: Duplicate (Page Settings' foot; the owner, 2026-12-06, of the Duplicate that went with the side column's
+     * layers menu: "yes i want it back sae behavior, preserve strokes and stuff as well"): a copy of stack {@code place}
+     * (a page, every layer of it) right after it, a page of its own, turned to on the layer its original was drawn on
+     * last. Each layer's own bytes go with it, so its Replay log, its strokes kept sharp and the Lasso's lifts do; not
+     * its Undo, its star, nor the cover picture's or the ghost's mark. A copy of a timed page starts its own clock (and
+     * Timed Sections), unlocked: the packed bytes hold the original's, so that layer is packed again.
+     */
+    void duplicateStack(int place) throws IOException {
+        PageStacks s=stacks();
+        if(isCover(place)||place<0||place>=s.count())throw new IOException(COVER);
+        int first=s.first(place),n=s.size(place),target=first+n;
+        if(count()+n>MAX_PAGES)throw new IOException(FULL_PAGES);
         retainCurrent();
-        PackedPage packed=currentPacked();
-        if(packedBytes()+packed.length>MAX_PACKED_BYTES)throw new IOException(FULL);
-        ToneDocument copy=guided(index,decode(packed));byte[] picture=picture(index);
-        // A copy of a timed page starts its own clock (and Timed Sections), unlocked: the packed bytes hold the original's, so the copy is packed again.
-        boolean timed=copy.clock().kept()||copy.sections().started();if(timed){copy.setClock(PageClock.NONE);copy.setSections(TimedSections.NONE);}
-        int target=index+1;
-        shiftPages(target,1);
-        // The copy is a layer stacked on its original (Duplicate, the side column's layers): a stack stays one run.
-        pages.add(target,packed);canvasChoices.add(target,canvasChoice());pictures.add(target,picture);steps.add(target,steps.get(index)|TracingPaper.LINKED);templates.add(target,templates.get(index));surfaces.add(target,surfaces.get(index));faves.add(target,0);
-        if(cover>=target)cover++;
-        if(ghost>=target)ghost++;
-        index=target;cache.put(index,copy);if(!timed)packedRevisions.put(index,copy.revision());
-        if(picture!=null)pictureRevisions.put(index,copy.revision());
-        edits++;pageEdits++;evict();
+        if(!isCover(index)&&s.of(index)==place)drawnLast(index);
+        java.util.List<Taken> copies=new ArrayList<>();
+        long size=0;
+        for(int p=first;p<target;p++){
+            Taken t=take(p);
+            PackedPage packed=t.packed;
+            if(packed!=null){
+                ToneDocument copy=decode(packed);
+                boolean timed=copy.clock().kept()||copy.sections().started();
+                if(timed){copy.setClock(PageClock.NONE);copy.setSections(TimedSections.NONE);}
+                // Its own bytes, held here: the original's may be the notebook's file's, which a save moves.
+                packed=timed?PackedPage.of(encode(copy,DocumentCodec.QUICK),true):PackedPage.of(packed.bytes(),packed.quick);
+                size+=packed.length;
+            }
+            copies.add(new Taken(target+p-first,packed,t.picture,t.choice,t.bits,t.template,t.surface,0,false,false,false));
+        }
+        if(packedBytes()+size>MAX_PACKED_BYTES)throw new IOException(FULL);
+        for(Taken t:copies)restore(t);
+        select(pageOf(place+1));
     }
     /** Removes the current page and selects the page after it, or the one before when it was last. */
     void deletePage() throws IOException {

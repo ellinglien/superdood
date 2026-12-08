@@ -63,6 +63,9 @@ final class PaintPreferences {
     /** System Settings' Zen Fan: whether the fan stays open while the pen draws on the page (closes at first, 2026-11-10). */
     boolean zenFanStays() { return flag("zen_fan_stays", false); }
     void setZenFanStays(boolean value) { setFlag("zen_fan_stays", value); }
+    /** System Settings' Hold to Snap ({@link HoldSnap}; the owner, 2026-12-05: "sometimes it happens when i dont want it"): on at first, as before. */
+    boolean holdSnap() { return flag("hold_snap", true); }
+    void setHoldSnap(boolean value) { setFlag("hold_snap", value); }
     /** The Fridge door turned on (its Turn On screen, 2026-11-15): it opens superdood.org/fridge. */
     /**
      * A notebook's place (the owner, 2026-11-17: "remember place when reopening"): the page it was last turned to, kept on

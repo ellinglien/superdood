@@ -107,6 +107,7 @@ final class LiveBooks {
                 DrawingBook book = book(notebook);
                 if (place < 0 || place >= NotebookStrip.count(book)) return null;
                 String choice = PageExport.CHOICES[as];
+                if (!java.util.Arrays.asList(PageExport.sizes(choice)).contains(ExportSize.values()[size])) return null;
                 return new Answer(LiveHost.type("." + PageExport.extension(choice)), PageExport.name(NotebookPdf.title(name), place, choice),
                         PageExport.bytes(book, name, place, choice, ExportSize.values()[size], tiles.get(), LocalDate.now().toEpochDay()));
             }

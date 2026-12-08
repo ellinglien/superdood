@@ -2559,7 +2559,7 @@ public final class PaintActivity extends Activity implements ControlHost {
     /** Export Page's sizes for the PNG or Layers (the owner, 2026-11-05), each with its size for the page: "Social, 1080 × 1444"; Layers' High Res says its file is large. */
     private void sizeMenu(View anchor, int place, String choice) {
         if (book == null) return;
-        ExportSize[] sizes = ExportSize.values();
+        ExportSize[] sizes = PageExport.sizes(choice);
         String[] words = PageExport.sizeWords(choice, book.width, book.height);
         Runnable[] choices = new Runnable[sizes.length];
         int[] icons = new int[sizes.length];
@@ -2580,8 +2580,8 @@ public final class PaintActivity extends Activity implements ControlHost {
         if (needsAccess(() -> exportPage(anchor, place, choice, size))) return;
         leaving();
         Runnable[] end = exporting(anchor, PageExport.page(place, choice) + " in " + AutoExport.SUPERNOTE_FOLDER);
-        // High Res can take minutes on a page of many lines: its note says the time left till it ends (ExportProgress).
-        if (size == ExportSize.HIGH && !PageExport.PDF.equals(choice)) {
+        // High Res and Super Res can take minutes on a page of many lines: their note says the time left till it ends (ExportProgress).
+        if (size.sharp() && !PageExport.PDF.equals(choice)) {
             long start = android.os.SystemClock.elapsedRealtime();
             boolean[] over = {false};
             Runnable[] tell = new Runnable[1];
@@ -2772,6 +2772,11 @@ public final class PaintActivity extends Activity implements ControlHost {
     }
     /** The strip's +: a page after the last, shown in the notebook. */
     void addNotebookPage() { addPage(); notebooks.showAdded(); }
+    /** Duplicate (Page Settings' foot): page {@code place} (a stack, every layer of it) copied right after it, the copy turned to ({@link DrawingBook#duplicateStack}). */
+    void duplicateStack(int place) {
+        if (book == null || DrawingBook.isCover(place) || place < 0 || place >= book.stacks().count()) return;
+        pageEdit("duplicate", () -> book.duplicateStack(place));
+    }
     /**
      * Delete Page, inside a notebook: page {@code place} (a stack, every layer of it), at once when it is blank, else after
      * asking; a page not drawn on is never decoded for it (only to tell whether it is blank, when its picture is white).

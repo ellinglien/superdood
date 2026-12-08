@@ -298,8 +298,9 @@ public final class TracingChecks {
         check(moved.tracing().ghost == 2 && moved.tracing().step(2) == TracingPaper.FAINT && moved.tracing().step(1) == TracingPaper.HIDDEN && moved.index() == 0, "A move takes its step and the ghost with it");
         moved.select(2); moved.duplicatePage();
         check(moved.count() == 4 && moved.tracing().step(3) == TracingPaper.FAINT && moved.tracing().ghost == 2, "A copy takes its page's step, the ghost staying on its page");
+        // The copy made a layer stacked on it (Stage 3c): its bottom deleted, the ghost pins the stack, its new bottom.
+        moved.setTracing(TracingPaper.stacked(moved.tracing(), PageStacksChecks.linked(false, false, false, true).stackBytes()));
         moved.deletePage(2);
-        // The copy is a layer stacked on it (Stage 3c): the ghost pins the stack, its new bottom.
         check(moved.tracing().ghost == 2 && moved.tracing().count() == 3, "Deleting the ghost's bottom layer: the layer on it keeps the ghost");
         moved.deletePage(2);
         check(moved.tracing().ghost == -1 && moved.tracing().count() == 2, "Deleting the ghost's page ends the ghost");

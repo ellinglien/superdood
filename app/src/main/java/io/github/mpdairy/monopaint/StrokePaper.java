@@ -33,6 +33,8 @@ final class StrokePaper {
     double indexX(int x) { return fine == null ? x : fine.pixelX(x); }
     double indexY(int y) { return fine == null ? y : fine.pixelY(y); }
     int pageY(int y) { return fine == null ? y : fine.pageOfY(y); }
+    /** Its points across a page pixel: 1 off a grid. For what a stroke moves by page pixels (a doubled print's second pass). */
+    int points() { return fine == null ? 1 : fine.k; }
     /** The page's height, {@code h} off a grid. */
     int pageHeight(int h) { return fine == null ? h : fine.pageHeight; }
     /** This paper read at {@code grid}'s points (a grid of 1 to a pixel at no offset reads as the page). */

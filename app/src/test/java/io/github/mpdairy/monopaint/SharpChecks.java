@@ -14,9 +14,12 @@ import java.util.Random;
 public final class SharpChecks {
     public static void main(String[] args) throws Exception {
         Assets.install(Assets.folder(Assets.FOLDER));
-        tools(); matches(); finer(); file(); families(); vectorLayers(); stamps(); bristles(); screentone(); shapes();
-        System.out.println("PASS: Sharp dry brushes: the spec's rule takes pens, pencils and sticks and leaves smudges, white and washes; "
-                + "all 66 Basic tools it takes kept sharp (Riso's misregistered print stays pixels), each tool's page drawn again at 1 to a pixel byte for byte; "
+        tools(); matches(); finer(); file(); families(); vectorLayers(); stamps(); bristles(); screentone(); shapes(); white(); riso(); lasso();
+        System.out.println("PASS: Sharp dry brushes: the spec's rule takes pens, pencils, sticks and White's marks and leaves smudges and washes; "
+                + "the Lasso's piece moved, duplicated over other marks, moved again, cut and pasted carries its kept strokes, each page drawn again byte for byte, at 4 to a pixel as dark and finer than a pixel where it landed, through the file too (LIFT); a lift from before LIFT, a resized piece and a turned one stay pixels where they landed; "
+                + "all 79 Basic tools it takes kept sharp (Pixel pen's and Stitch pen's cells stay pixels), each tool's page drawn again at 1 to a pixel byte for byte; "
+                + "White gel pen over a pen's lines drawn again byte for byte, as light at 4 to a pixel, its edge over the black finer than a pixel; White chalk over them sinks them, pixels there alone; "
+                + "Riso's doubled print across tiles' and a strip's edges drawn again byte for byte, as dark at 4 to a pixel; "
                 + "Screentone's five at 40 and 80 px and Halftone's print drawn again byte for byte, at 4 to a pixel the same dots (as dark) with edges finer than a pixel, the eraser's scrape on them pixels; "
                 + "Shapes (a line, boxes, ovals, a circle and a square, black and grey, filled and outlined, one past the page's edge, pencil over them) drawn again byte for byte, at 4 to a pixel finer and as dark, kept through the file; "
                 + "Stamp strokes carrying their holder's ink on, and one rested, drawn again byte for byte, their kept ink read back from SHRP, at 4 to a pixel their edges finer than a pixel; "
@@ -31,8 +34,8 @@ public final class SharpChecks {
     static void tools() {
         Brush hb = preset("HB pencil");
         check(SharpStrokes.takes(hb.parts, 5, 1) && SharpStrokes.takes(hb.parts, 5, .4), "the HB pencil is kept sharp");
-        for (String yes : new String[]{"Steady line", "2B pencil", "Messy stick", "Stipple pen", "Wax crayon", "Dot tone", "Halftone brush"}) check(SharpStrokes.qualifies(preset(yes).parts), "the spec's rule takes " + yes);
-        for (String no : new String[]{"White gel pen", "Blend", "White chalk", "Soft wash", "Vanishing ink", "Vector ink", "Brayer", "Newsprint"}) {
+        for (String yes : new String[]{"Steady line", "2B pencil", "Messy stick", "Stipple pen", "Wax crayon", "Dot tone", "Halftone brush", "White gel pen", "White chalk"}) check(SharpStrokes.qualifies(preset(yes).parts), "the spec's rule takes " + yes);
+        for (String no : new String[]{"Blend", "Soft wash", "Vanishing ink", "Vector ink", "Brayer", "Newsprint"}) {
             check(!SharpStrokes.qualifies(preset(no).parts), "the spec's rule leaves " + no);
             check(!SharpStrokes.takes(preset(no).parts, 6, 1), no + " stays pixels");
         }
@@ -157,8 +160,8 @@ public final class SharpChecks {
             check(m[1] > 200 && m[0] == 0, p.name + ": " + m[0] + " of " + m[1] + " page pixels differ drawn again");
             kept++;
         }
-        // 66 since Soft pencil (2026-11-06); 75 with the nine texture markers the same day. Pixel pen and Stitch pen stay pixels (their cells read at the centre, SharpStrokes.drawn).
-        check(kept == 75 && pixels.equals(java.util.List.of("Riso", "Pixel pen", "Stitch pen")), kept + " Basic tools kept sharp; pixels: " + pixels);
+        // 66 since Soft pencil (2026-11-06); 75 with the nine texture markers the same day; 79 with White's three (White gel pen, White chalk, Crayon scratch) and Riso (2026-12-05). Pixel pen and Stitch pen stay pixels (their cells read at the centre, SharpStrokes.drawn).
+        check(kept == 79 && pixels.equals(java.util.List.of("Pixel pen", "Stitch pen")), kept + " Basic tools kept sharp; pixels: " + pixels);
     }
     /**
      * A page with Vector Ink on two layers (layer 2's full, layer 3's) and HB pencil on each, under and over the lines:
@@ -400,6 +403,188 @@ public final class SharpChecks {
         double ratio = four / 16 / once;
         check(Math.abs(ratio - 1) < .06, "at 4 to a pixel the kept strokes lay as much darkness: " + ratio);
         check(sharp > 16 * 1000, "the tiles draw the kept strokes finer: " + sharp + " points");
+    }
+    /** A straight stroke from ({@code x0}, {@code y0}) to ({@code x1}, {@code y1}), a sample every 2 px or so, pressed evenly. */
+    static float[][] across(double x0, double y0, double x1, double y1) {
+        int n = Math.max(2, (int) (Math.hypot(x1 - x0, y1 - y0) / 2));
+        float[][] h = new float[6][n];
+        for (int i = 0; i < n; i++) {
+            double t = (double) i / (n - 1);
+            h[0][i] = (float) (x0 + (x1 - x0) * t); h[1][i] = (float) (y0 + (y1 - y0) * t); h[2][i] = .8f; h[3][i] = Float.NaN; h[4][i] = Float.NaN; h[5][i] = 5000 + 12 * i;
+        }
+        return h;
+    }
+    /**
+     * White (the owner, 2026-12-05: White gel pen and White chalk sharp): White gel pen over a band of pen lines, on their
+     * plane, drawn again byte for byte, and at 4 to a pixel its white edge over the black finer than a pixel, as light on
+     * the whole; White chalk over the same band sinks the pen's pixels under it ({@code ToneDocument.layingOver}), so only
+     * there the page stays pixels.
+     */
+    static void white() {
+        for (String name : new String[]{"White gel pen", "White chalk"}) {
+            ToneDocument d = InkWashLayers.blank(256, 192);
+            d.surface = BrushTexture.COLD_PRESS;
+            WatercolorSession s = new WatercolorSession();
+            Brush line = preset("Steady line"), white = preset(name);
+            for (int k = 0; k < 9; k++) draw(d, s, line, 10, 1, across(30, 60 + 6 * k, 226, 60 + 6 * k), 1);
+            draw(d, s, white, 8, 1, across(50, 40, 200, 130), 1);
+            draw(d, s, white, 8, 1, across(60, 125, 190, 50), 1);
+            boolean sinks = name.equals("White chalk");
+            int[] m = mismatched(d, 4, new int[]{36, 30, 214, 140});
+            if (sinks) check(m[0] == 0 && m[1] > 100 && m[2] > 5000, name + " over a pen's lines sinks them, pixels there alone: " + java.util.Arrays.toString(m));
+            else check(m[0] == 0 && m[1] == 0 && m[2] > 5000, name + " over a pen's lines, drawn again byte for byte: " + java.util.Arrays.toString(m));
+            // At 4 to a pixel: the white as light as the page shows it, its edge over the black finer than a pixel.
+            List<SharpView.Kept> kept = new SharpView(rect -> { }).kept(d);
+            long whole = 0, points = 0; int crisp = 0, lit = 0;
+            for (int y = 0; y < d.height; y += SharpView.TILE) for (int x = 0; x < d.width; x += SharpView.TILE) {
+                int w = Math.min(SharpView.TILE, d.width - x), h = Math.min(SharpView.TILE, d.height - y), side = SharpView.TILE * 4;
+                short[] t = SharpView.render(SharpView.Area.of(d, 4, x, y, w, h, kept, null, 0, 0, null));
+                if (t == SharpView.NONE) continue;
+                for (int py = 0; py < h; py++) for (int px = 0; px < w; px++) {
+                    int v = t[SharpView.whole(4, px, py)], lo = 255, hi = 0, sum = 0;
+                    if (v < 0) continue;
+                    for (int j = 0; j < 4; j++) for (int q = 0; q < 4; q++) { int f = t[(py * 4 + j) * side + px * 4 + q]; lo = Math.min(lo, f); hi = Math.max(hi, f); sum += f; }
+                    whole += v; points += sum; lit++;
+                    if (lo < 40 && hi > 215) crisp++;
+                }
+            }
+            if (!sinks) {
+                check(lit > 5000 && Math.abs(points / 16.0 / lit - (double) whole / lit) < 6, name + " at 4 to a pixel is as light: " + points / 16.0 / lit + ", " + (double) whole / lit);
+                check(crisp > 100, name + "'s edge over the pen's black is finer than a pixel: " + crisp + " page pixels");
+            }
+        }
+    }
+    /**
+     * Riso (the owner, 2026-12-05): its doubled print's second pass, laid from the marks beside each tile, drawn again
+     * byte for byte in tiles and in High Res's strips alike; at 4 to a pixel as dark, the second pass still there.
+     */
+    static void riso() {
+        Brush riso = preset("Riso");
+        ResolvedBrush r = ResolvedBrush.of(QuickStroke.laidAs(riso.parts), 12, 1);
+        check(r.screen != null && r.screen.misregisters() && SharpStrokes.takes(riso.parts, 12, 1), "Riso prints twice and is kept sharp");
+        ToneDocument d = InkWashLayers.blank(256, 320);
+        d.surface = BrushTexture.COLD_PRESS;
+        WatercolorSession s = new WatercolorSession();
+        // Across the tiles' edges and a strip's (row 256), and to the page's corner.
+        draw(d, s, riso, 12, 1, across(20, 30, 236, 300), 1);
+        draw(d, s, riso, 12, 1, across(2, 250, 250, 262), 1);
+        draw(d, s, riso, 12, 1, across(60, 2, 70, 310), 1);
+        int[] m = mismatched(d, 4, null);
+        check(m[0] == 0 && m[2] > 3000, "Riso across tiles' edges, drawn again byte for byte: " + java.util.Arrays.toString(m));
+        List<SharpView.Kept> kept = new SharpView(rect -> { }).kept(d);
+        double once = 0, four = 0; int laid = 0;
+        for (int sy = 0; sy * SharpView.STRIP < d.height; sy++) {
+            int y = sy * SharpView.STRIP, h = Math.min(SharpView.STRIP, d.height - y);
+            SharpView.Area a = SharpView.Area.of(d, 4, 0, y, d.width, h, kept, null, 0, 0, null);
+            for (int i = 0; i < a.count; i++) {
+                List<SharpView.Kept> on = a.strokes.get(i);
+                if (on == null) continue;
+                SharpStrokes.GridPage one = SharpView.drawn(a, on, 1);
+                for (int p = 0; p < d.width * h; p++) check(SharpView.holds(one, p, a.tones[i][p] & 255, a.alpha[i][p] & 255), "Riso in a strip, drawn again byte for byte, at " + p % d.width + ", " + (y + p / d.width));
+                for (int v : one.tones) once += 255 - v;
+                for (int v : SharpView.drawn(a, on, 4).tones) four += 255 - v;
+            }
+            short[] t = SharpView.strip(d, kept, 4, sy, 0, null);
+            if (t != null) for (int p = 0; p < d.width * 4 * SharpView.STRIP * 4; p++) if (t[p] >= 0) laid++;
+        }
+        check(Math.abs(four / 16 / once - 1) < .06, "Riso at 4 to a pixel prints as dark, its second pass with it: " + four / 16 / once);
+        check(laid > 16 * 3000, "High Res's strips draw Riso finer: " + laid + " points");
+    }
+    /** A drag of the floating {@code piece} by {@code dx, dy} page px, as the drawing screen's. */
+    static void drag(FloatingSelection piece, float dx, float dy) { piece.grab(FloatingSelection.MOVE); piece.drag(FloatingSelection.MOVE, 100, 100, 100 + dx, 100 + dy); piece.release(); }
+    /** Grid points at 4 to a pixel with a mark, and those neither bare nor full, over page px {@code box} of {@code d}'s tiles: what is drawn finer there. */
+    static int[] fine(ToneDocument d, int[] box) {
+        SharpView view = new SharpView(rect -> { });
+        List<SharpView.Kept> kept = view.kept(d);
+        int marked = 0, drawn = 0, side = SharpView.TILE * 4;
+        for (int y = 0; y < d.height; y += SharpView.TILE) for (int x = 0; x < d.width; x += SharpView.TILE) {
+            int w = Math.min(SharpView.TILE, d.width - x), h = Math.min(SharpView.TILE, d.height - y);
+            short[] t = SharpView.render(SharpView.Area.of(d, 4, x, y, w, h, kept, null, 0, 0, null));
+            for (int py = 0; py < h; py++) for (int px = 0; px < w; px++) {
+                if (x + px < box[0] || x + px >= box[2] || y + py < box[1] || y + py >= box[3]) continue;
+                if (d.compositeTone(x + px, y + py) != d.paperTone()) marked++;
+                if (t != SharpView.NONE && t[SharpView.whole(4, px, py)] >= 0) drawn++;
+            }
+        }
+        return new int[]{marked, drawn};
+    }
+    /**
+     * The Lasso carrying kept strokes ({@link SharpView.Moved}): a piece of the pencil page moved, duplicated onto other
+     * marks, lifted again and moved, cut and pasted; each time every plane with kept strokes is what they give drawn
+     * again, and where the piece landed is drawn finer. A resized piece, a turned one and a lift without its piece kept
+     * (a file from before the LIFT section) show as pixels where they landed, the rest as before.
+     */
+    static void lasso() throws Exception {
+        float[] loop = {70.2f, 35, 205, 48.6f, 214, 150, 150, 120.3f, 84, 163};
+        // The page as it was, for the pixels a move leaves: nothing matched is lost.
+        ToneDocument d = page(BrushTexture.COLD_PRESS);
+        int laid = mismatched(d, 4, null)[2];
+        FloatingSelection piece = LassoPlanes.lift(d, loop, 5);
+        check(piece != null && d.replay().get(d.replay().size() - 1).lifted() != null, "a lift keeps its piece as lifted");
+        drag(piece, 61.4f, 22.7f);
+        check(piece.place(d), "the piece moves");
+        int[] landed = {70 + 61, 35 + 23, 214 + 61, 163 + 23};
+        int[] m = mismatched(d, 4, null);
+        check(m[0] == 0 && m[2] > laid * 9 / 10, "a moved piece's kept strokes drawn again are the page's planes: " + m[0] + " of " + m[2] + " differ");
+        int[] f = fine(d, landed);
+        check(f[0] > 500 && f[1] >= f[0], "where the piece landed is drawn finer: " + f[1] + " of " + f[0] + " marked pixels");
+        // Duplicate: the copy laid over other marks, the first staying.
+        piece = LassoPlanes.lift(d, new float[]{20, 80, 120, 80, 120, 130, 20, 130}, 4);
+        LassoPieces lasso = new LassoPieces();
+        lasso.floatPiece(piece);
+        FloatingSelection copy = lasso.duplicate(d);
+        drag(copy, 90, 15);
+        check(copy.place(d), "the copy is laid");
+        m = mismatched(d, 4, null);
+        check(m[0] == 0, "a copy laid over other marks, drawn again, is the page's planes: " + m[0] + " of " + m[2] + " differ");
+        check(m[2] > laid, "the copy adds marks: " + m[2] + " from " + laid);
+        // A piece of what was moved and copied, moved again; then Cut and Paste, and a stroke over it all; Undo.
+        piece = LassoPlanes.lift(d, new float[]{100, 60, 260, 70, 250, 190, 110, 170}, 4);
+        drag(piece, -75, -40);
+        check(piece.place(d), "a piece of moved marks moves");
+        check((m = mismatched(d, 4, null))[0] == 0, "a piece moved twice still matches: " + m[0] + " differ");
+        lasso.floatPiece(LassoPlanes.lift(d, new float[]{30, 20, 110, 20, 110, 90, 30, 90}, 4));
+        check(lasso.cut(d), "Cut takes the piece");
+        check((m = mismatched(d, 4, null))[0] == 0, "after Cut the planes match: " + m[0] + " differ");
+        FloatingSelection pasted = lasso.pasted(d);
+        drag(pasted, 150, 95);
+        check(pasted.place(d), "Paste lays it");
+        WatercolorSession s = new WatercolorSession();
+        draw(d, s, preset("HB pencil"), 7, 1, across(20, 30, 280, 180), 1);
+        check((m = mismatched(d, 4, null))[0] == 0, "pasted, with a pencil line over it all, the planes match: " + m[0] + " of " + m[2] + " differ");
+        // Through the file: the LIFT section keeps each lift's piece.
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        DocumentCodec.write(out, d.layerSnapshot());
+        ToneDocument back = DocumentCodec.read(new ByteArrayInputStream(out.toByteArray()));
+        back.surface = d.surface;
+        int lifts = 0;
+        for (StrokeLog.Entry e : back.replay()) if (e.lifted() != null) lifts++;
+        check(lifts == 4 && mismatched(back, 4, null)[0] == 0, "the page read back carries its " + lifts + " lifts' strokes");
+        check(StrokeLog.NONE.withLifts(d.layerSnapshot().log.encodeLifts()) == StrokeLog.NONE, "a LIFT section without its log names nothing");
+        d.undo(); d.undo();
+        check((m = mismatched(d, 4, null))[0] == 0, "after Undo of the line and the paste the planes match: " + m[0] + " differ");
+        // A lift whose piece isn't kept (a file from before): its move shows as pixels where it landed and where it was cut, no more.
+        d = page(BrushTexture.COLD_PRESS);
+        piece = LassoPlanes.lift(d, loop, 5);
+        drag(piece, 61, 23);
+        piece.place(d);
+        List<StrokeLog.Entry> log = new java.util.ArrayList<>(d.replay());
+        StrokeLog old = StrokeLog.NONE;
+        for (StrokeLog.Entry e : log) old = e.kind == StrokeLog.PLACE ? old.placed(old.strokes().get(old.strokes().size() - 1), 0, 0, e.place.drop, e.place.cut, piece) : old.added(e.kind == StrokeLog.LIFT ? e.lifted(null).at(0) : e.at(0), Long.MAX_VALUE);
+        ToneDocument before = new ToneDocument(d.layerSnapshot());
+        before.surface = d.surface; before.placeLog(old);
+        m = mismatched(before, 4, new int[]{70, 35, 214 + 61, 163 + 23});
+        check(m[0] == 0 && m[1] > 500, "a move from before pieces were kept shows as pixels where it went, only there: " + m[0] + " outside, " + m[1] + " inside");
+        check(fine(before, landed)[1] < f[1], "and less of where it landed is drawn finer");
+        // Resized, and turned: pixels where it landed; its cut still drawn again.
+        for (int turned = 0; turned < 2; turned++) {
+            d = page(BrushTexture.COLD_PRESS);
+            piece = LassoPlanes.lift(d, loop, 5);
+            if (turned == 1) piece.angle = Math.PI / 2; else piece.scale = 1.25f;
+            check(piece.place(d), "a changed piece is laid");
+            m = mismatched(d, 4, new int[]{0, 0, 300, 200});
+            check(m[1] > 500, (turned == 1 ? "a turned" : "a resized") + " piece shows as pixels: " + m[1]);
+        }
     }
     static void file() throws Exception {
         ToneDocument d = page(BrushTexture.COLD_PRESS);
